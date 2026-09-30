@@ -1,4 +1,4 @@
-"""Command-line interface: python -m pqscan PATH [PATH ...]"""
+"""Command-line interface: python -m pqscan PATH [PATH ...] | python -m pqscan diff OLD NEW"""
 
 import argparse
 import json
@@ -8,7 +8,7 @@ import sys
 import time
 from collections import Counter
 
-from . import __version__, cbom
+from . import __version__, cbom, diff
 from . import signatures as sig
 from .scanner import DEFAULT_MAX_DEPTH, iter_files, scan_path
 from .unpack import human_size
@@ -132,16 +132,79 @@ def print_container(results, min_confidence, details, out):
         print("\n   (per-file evidence: --details)", file=out)
 
 
-def main(argv=None):
-    parser = argparse.ArgumentParser(
-        prog="pqscan",
-        description="Find cryptography in binaries and firmware images and flag what is quantum-vulnerable.")
-    parser.add_argument("paths", nargs="+", help="files or directories to scan")
-    parser.add_argument("--cbom", metavar="FILE", help="write a CycloneDX 1.6 CBOM (JSON) to FILE")
+def print_diff(d, out):
+    """What changed between two versions, worst risk first, and where the post-quantum migration stands."""
+    for tag, side in (("old", d.old), ("new", d.new)):
+        print(f"{tag}: {side.path}", file=out)
+        for fw in side.firmware[:3]:
+            print(f"     firmware: {fw}", file=out)
+        print(f"     {len(side.items):,} items, cryptography in {len(side.with_crypto)}", file=out)
+    for tag, side in (("old", d.old), ("new", d.new)):
+        for note in side.notes[:5]:
+            print(f"  note ({tag}): {note}", file=out)
+        if side.notes:
+            print(f"  note ({tag}): parts that were not unpacked show up as removed or added files", file=out)
+
+    print("\nALGORITHMS (files using it: old -> new)", file=out)
+    marks = {"new": "+", "gone": "-", "kept": " "}
+    for risk in sig.RISK_ORDER:
+        group = [a for a in d.algorithms if a.algorithm.risk == risk]
+        if not group:
+            continue
+        print(f"  {RISK_HEADERS[risk]}", file=out)
+        for a in group:
+            files = a.new_files if a.status == "new" else a.old_files if a.status == "gone" else []
+            where = ", ".join(files[:2]) + (f" (+{len(files) - 2} more)" if len(files) > 2 else "")
+            print(f"   {marks[a.status]} {a.algorithm.name:<30} {len(a.old_files):>3} -> {len(a.new_files):<3}"
+                  f"  {where}".rstrip(), file=out)
+            if a.status == "kept":
+                for sign, labels in (("-", a.evidence_removed), ("+", a.evidence_added)):
+                    for label in labels:
+                        print(f"   {'':<43}{sign} {label}", file=out)
+
+    if d.libraries:
+        print("\nLIBRARIES", file=out)
+        for lib, gone, new in d.libraries:
+            print(f"   {lib:<20} - {', '.join(gone) or '(none)'}", file=out)
+            print(f"   {'':<20} + {', '.join(new) or '(none)'}", file=out)
+
+    print(f"\nFILES WITH CRYPTOGRAPHY CHANGES: {len(d.files)}", file=out)
+    for f in d.files:
+        if f.status == "renamed":
+            title = f"{f.old.shown} -> {f.new.shown}"
+        elif f.status == "changed" and f.old.label != f.new.label:
+            title = f"{f.new.key} [{f.old.label or '?'} -> {f.new.label or '?'}]"
+        else:
+            title = (f.new or f.old).shown
+        print(f"  {f.status:<8} {title}", file=out)
+        for sign, names in (("+", f.added), ("-", f.removed)):
+            for name in names:
+                print(f"             {sign} {name:<30} {sig.ALGORITHMS[name].risk}", file=out)
+        for name, sign, label in f.evidence:
+            print(f"             {sign} {name}: {label}", file=out)
+        for lib, old, new in f.libraries:
+            print(f"             ~ {lib}: {old or '(none)'} -> {new or '(none)'}", file=out)
+        if not (f.added or f.removed or f.evidence or f.libraries):
+            print("               (cryptography unchanged)", file=out)
+    print(f"  {d.unchanged} file(s) with cryptography unchanged", file=out)
+
+    r = d.readiness
+    state = "still quantum-vulnerable" if r.vulnerable_remaining else "no quantum-vulnerable algorithms left"
+    print(f"\nPOST-QUANTUM READINESS: {r.verdict}; {state}", file=out)
+    for text, names in (("+ post-quantum algorithms added", r.post_quantum_added),
+                        ("- post-quantum algorithms removed", r.post_quantum_removed),
+                        ("- quantum-vulnerable algorithms removed", r.vulnerable_removed),
+                        ("+ quantum-vulnerable algorithms added", r.vulnerable_added)):
+        if names:
+            print(f"   {text}: {', '.join(names)}", file=out)
+    print(f"   items using quantum-vulnerable crypto: {r.vulnerable_items[0]} -> {r.vulnerable_items[1]}", file=out)
+    if r.vulnerable_remaining:
+        print(f"   still in use: {', '.join(r.vulnerable_remaining)}", file=out)
+
+
+def _add_scan_options(parser):
     parser.add_argument("--min-confidence", choices=sig.CONFIDENCE_ORDER, default="medium",
                         help="hide findings below this confidence (default: medium)")
-    parser.add_argument("--details", action="store_true",
-                        help="for firmware/archives, also print per-file evidence")
     parser.add_argument("--no-unpack", action="store_true", help="scan files as-is, without unpacking")
     parser.add_argument("--max-depth", type=int, default=DEFAULT_MAX_DEPTH, metavar="N",
                         help=f"how deep to unpack nested archives (default: {DEFAULT_MAX_DEPTH})")
@@ -149,25 +212,90 @@ def main(argv=None):
                         help="stop unpacking one input after this much data (default: 2048)")
     parser.add_argument("--max-size", type=int, default=512, metavar="MB",
                         help="skip input files larger than this (default: 512)")
+
+
+def _scan_all(paths, args):
+    for path in iter_files(paths, args.max_size * 1024 * 1024):
+        yield scan_path(path, max_depth=0 if args.no_unpack else args.max_depth,
+                        max_unpack=args.max_unpack * 1024 * 1024, max_size=args.max_size * 1024 * 1024)
+
+
+def _report_missing(paths):
+    missing = [p for p in paths if not os.path.exists(p)]
+    for p in missing:
+        print(f"pqscan: not found: {p}", file=sys.stderr)
+    if missing:
+        print(f"pqscan: relative paths are resolved from the current folder: {os.getcwd()}", file=sys.stderr)
+    return missing
+
+
+def diff_main(argv):
+    parser = argparse.ArgumentParser(
+        prog="pqscan diff",
+        description="Compare the cryptography of two versions of a firmware image, program or folder: "
+                    "what was added, what was removed, and how the post-quantum migration moved.")
+    parser.add_argument("old", help="the earlier version (a file or a folder)")
+    parser.add_argument("new", help="the later version (a file, or a folder if OLD is a folder)")
+    _add_scan_options(parser)
+    parser.add_argument("--json", metavar="FILE",
+                        help="also write the comparison as JSON to FILE ('-': print only the JSON)")
+    parser.add_argument("--fail-on-new-vulnerable", action="store_true",
+                        help="exit with code 2 if NEW uses a quantum-vulnerable algorithm that OLD did not (for CI)")
+    args = parser.parse_args(argv)
+    out = sys.stdout
+
+    if _report_missing([args.old, args.new]):
+        return 1
+    if os.path.isdir(args.old) != os.path.isdir(args.new):
+        print("pqscan diff: OLD and NEW must both be files or both be folders", file=sys.stderr)
+        return 1
+    sides = []
+    for path in (args.old, args.new):
+        scans = list(_scan_all([path], args))
+        if not scans:
+            print(f"pqscan diff: no files to scan in {path}", file=sys.stderr)
+            return 1
+        sides.append(diff.build_side(path, scans, args.min_confidence))
+    d = diff.compare(*sides)
+
+    if args.json == "-":
+        json.dump(diff.to_json(d), out, indent=2)
+        print(file=out)
+    else:
+        print_diff(d, out)
+        if args.json:
+            with open(args.json, "w", encoding="utf-8") as fh:
+                json.dump(diff.to_json(d), fh, indent=2)
+            print(f"--- JSON written to {args.json}", file=out)
+    return 2 if args.fail_on_new_vulnerable and d.readiness.vulnerable_added else 0
+
+
+def main(argv=None):
+    argv = sys.argv[1:] if argv is None else list(argv)
+    if argv[:1] == ["diff"]:
+        return diff_main(argv[1:])
+    parser = argparse.ArgumentParser(
+        prog="pqscan",
+        description="Find cryptography in binaries and firmware images and flag what is quantum-vulnerable.",
+        epilog="To compare two versions: pqscan diff OLD NEW (see pqscan diff --help).")
+    parser.add_argument("paths", nargs="+", help="files or directories to scan")
+    parser.add_argument("--cbom", metavar="FILE", help="write a CycloneDX 1.6 CBOM (JSON) to FILE")
+    parser.add_argument("--details", action="store_true",
+                        help="for firmware/archives, also print per-file evidence")
+    _add_scan_options(parser)
     parser.add_argument("--fail-on-vulnerable", action="store_true",
                         help="exit with code 2 if quantum-vulnerable crypto is found (for CI)")
     parser.add_argument("--version", action="version", version=f"pqscan {__version__}")
     args = parser.parse_args(argv)
     out = sys.stdout
 
-    missing = [p for p in args.paths if not os.path.exists(p)]
-    for p in missing:
-        print(f"pqscan: not found: {p}", file=sys.stderr)
-    if missing:
-        print(f"pqscan: relative paths are resolved from the current folder: {os.getcwd()}", file=sys.stderr)
+    missing = _report_missing(args.paths)
     if len(missing) == len(args.paths):
         return 1
 
     started = time.time()
     scans = []
-    for path in iter_files(args.paths, args.max_size * 1024 * 1024):
-        results = scan_path(path, max_depth=0 if args.no_unpack else args.max_depth,
-                            max_unpack=args.max_unpack * 1024 * 1024, max_size=args.max_size * 1024 * 1024)
+    for results in _scan_all(args.paths, args):
         scans.append(results)
         if len(results) == 1:
             print_file(results[0], args.min_confidence, out)

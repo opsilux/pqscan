@@ -274,7 +274,8 @@ def scan_bytes(data, result, text=False, base=0):
         scan_pem(data, result, base)
 
     for library, patterns in sig.LIBRARY_PATTERNS.items():
-        if library in result.libraries:
+        # A package list naming libmbedtls.so.14 does not use mbed TLS: libraries count only in binaries.
+        if text or library in result.libraries:
             continue
         for anchor, pattern in patterns:
             m = re.search(pattern, data) if anchor in data else None

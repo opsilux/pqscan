@@ -225,6 +225,10 @@ STRING_TOKENS = [
     # DH / DSA: whole_word so "ECDH_compute_key" / "ECDSA_do_sign" don't count as DH / DSA
     *_tokens("DH", "high", "DH_generate_key", "DH_compute_key", whole_word=True),
     *_tokens("DH", "high", "mbedtls_dhm_", "diffie-hellman-group"),
+    # exact SSH key-exchange names (RFC 4253, 4419, 8268): let a diff show which groups a release dropped
+    *_tokens("DH", "high", "diffie-hellman-group1-sha1", "diffie-hellman-group14-sha1",
+             "diffie-hellman-group14-sha256", "diffie-hellman-group16-sha512", "diffie-hellman-group18-sha512",
+             "diffie-hellman-group-exchange-sha1", "diffie-hellman-group-exchange-sha256"),
     *_tokens("DSA", "high", "DSA_generate_key", "DSA_do_sign", whole_word=True),
     *_tokens("DSA", "high", "ssh-dss"),
     # classically weak
@@ -235,7 +239,6 @@ STRING_TOKENS = [
     # symmetric with known key size
     *_tokens("AES-128", "medium", "EVP_aes_128_", "aes-128-", "AES128-"),
     *_tokens("AES-256", "medium", "EVP_aes_256_", "aes-256-", "AES256-"),
-    # post-quantum
     # post-quantum (TLS group names are CamelCase, SSH algorithm names are lower case)
     *_tokens("ML-KEM (Kyber)", "high", "ML-KEM", "MLKEM", "mlkem512", "mlkem768", "mlkem1024", "Kyber512",
              "Kyber768", "Kyber1024", "kyber512", "kyber768", "kyber1024", "OQS_KEM_"),
@@ -243,7 +246,7 @@ STRING_TOKENS = [
              "OQS_SIG_"),
     *_tokens("SLH-DSA (SPHINCS+)", "high", "SLH-DSA", "SPHINCS", "sphincs"),
     *_tokens("Falcon (FN-DSA)", "high", "Falcon-512", "Falcon-1024", "falcon512", "falcon1024", "FN-DSA"),
-    *_tokens("NTRU Prime (sntrup761)", "high", "sntrup761"),
+    *_tokens("NTRU Prime (sntrup761)", "high", "sntrup761", "sntrup761x25519-sha512"),
     *_tokens("HQC / FrodoKEM / McEliece", "high", "HQC-128", "HQC-192", "HQC-256", "FrodoKEM", "frodokem",
              "mceliece348864", "mceliece460896", "mceliece6688128", "mceliece8192128"),
     *_tokens("LMS / XMSS", "high", "LMS_SHA256_M32", "XMSS_SHA2", "XMSSMT_SHA2", "xmss_sign", "lms_sign"),

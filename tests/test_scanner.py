@@ -105,6 +105,17 @@ class TestDetection(ScanCase):
         r = self.scan(_noise(1000, 13) + b"OpenSSL 3.0.13 30 Jan 2024\0" + _noise(1000, 14))
         self.assertEqual(r.libraries["OpenSSL"], "OpenSSL 3.0.13 30 Jan 2024")
 
+    def test_library_names_in_text_files_are_not_uses(self):
+        package_list = b"/usr/lib/libmbedtls.so.14\n/usr/lib/libmbedcrypto.so.7\n/usr/sbin/px5g\n" * 20
+        self.assertEqual(self.scan(package_list).libraries, {})
+
+    def test_ssh_key_exchange_names(self):
+        r = self.scan(_noise(500, 15) + b"curve25519-sha256\0diffie-hellman-group14-sha256\0" + _noise(500, 16))
+        labels = {e.label for e in r.findings["DH"].evidence}
+        self.assertIn("diffie-hellman-group14-sha256", labels)
+        self.assertNotIn("diffie-hellman-group14-sha1", labels)
+        self.assertNotIn("diffie-hellman-group1-sha1", labels)
+
 
 class TestNoFalsePositives(ScanCase):
     def test_random_data(self):
