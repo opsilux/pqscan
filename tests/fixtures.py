@@ -1,0 +1,218 @@
+"""Builders for synthetic test inputs: noise, SquashFS images, cpio archives, U-Boot images."""
+
+import lzma
+import random
+import struct
+import zlib
+
+from pqscan import constants as c
+
+INVALID = 0xFFFFFFFFFFFFFFFF
+
+
+def noise(n, seed):
+    return random.Random(seed).randbytes(n)
+
+
+def crypto_payload(seed=0):
+    """Looks like a small crypto library: AES S-box plus an RSA API name, padded with noise."""
+    return noise(3000, seed) + c.aes_sbox() + b"\0RSA_public_encrypt\0" + noise(3000, seed + 1)
+
+
+# ---------------------------------------------------------------- cpio (newc)
+
+def make_cpio(files):
+    out = bytearray()
+
+    def entry(name, content, mode):
+        nonlocal out
+        name_bytes = name.encode() + b"\0"
+        fields = [0, mode, 0, 0, 1, 0, len(content), 0, 0, 0, 0, len(name_bytes), 0]
+        out += b"070701" + b"".join(f"{f:08X}".encode() for f in fields) + name_bytes
+        out += bytes(-len(out) % 4) + content
+        out += bytes(-len(out) % 4)
+
+    for name, content in files.items():
+        entry(name, content, 0o100644)
+    entry("TRAILER!!!", b"", 0)
+    return bytes(out)
+
+
+# ---------------------------------------------------------------- U-Boot legacy image
+
+def make_uimage(payload, name="Linux-test", compression=3):
+    header = bytearray(struct.pack(">7I4B32s", 0x27051956, 0, 0, len(payload), 0x80000000, 0x80000000,
+                                   zlib.crc32(payload), 5, 5, 2, compression, name.encode()))
+    struct.pack_into(">I", header, 4, zlib.crc32(bytes(header)))
+    return bytes(header) + payload
+
+
+# ---------------------------------------------------------------- SquashFS 4.0 writer
+
+class _Metadata:
+    """Metadata table writer: 8 KB blocks, each compressed unless that does not help."""
+
+    def __init__(self, compress):
+        self.compress, self.disk, self.cur, self.block_starts = compress, bytearray(), bytearray(), []
+
+    def pos(self):
+        return len(self.disk), len(self.cur)
+
+    def write(self, data):
+        self.cur += data
+        while len(self.cur) >= 8192:
+            self._flush(8192)
+
+    def _flush(self, n):
+        chunk, self.cur = bytes(self.cur[:n]), self.cur[n:]
+        self.block_starts.append(len(self.disk))
+        packed = self.compress(chunk)
+        if len(packed) < len(chunk):
+            self.disk += struct.pack("<H", len(packed)) + packed
+        else:
+            self.disk += struct.pack("<H", len(chunk) | 0x8000) + chunk
+
+    def finish(self):
+        if self.cur:
+            self._flush(len(self.cur))
+        return bytes(self.disk)
+
+
+def make_squashfs(files, block_size=4096, compression="gzip", fragments=True):
+    """Minimal SquashFS 4.0 image with regular files and directories, laid out like mksquashfs does."""
+    if compression == "gzip":
+        comp_id, compress = 1, lambda raw: zlib.compress(raw, 9)
+    else:
+        comp_id, compress = 4, lambda raw: lzma.compress(raw, format=lzma.FORMAT_XZ, check=lzma.CHECK_CRC32)
+
+    root = {}
+    for path, content in files.items():
+        parts = path.strip("/").split("/")
+        node = root
+        for part in parts[:-1]:
+            node = node.setdefault(part, {})
+        node[parts[-1]] = content
+
+    numbers = {}
+
+    def assign(node, path):
+        numbers[path] = len(numbers) + 1
+        if isinstance(node, dict):
+            for name in sorted(node):
+                assign(node[name], f"{path}/{name}")
+
+    assign(root, "")
+
+    out = bytearray(96)
+    data_info, frag_entries, frag_buf = {}, [], bytearray()
+
+    def write_block(raw):
+        packed = compress(raw)
+        start = len(out)
+        if len(packed) < len(raw):
+            out.extend(packed)
+            return start, len(packed)
+        out.extend(raw)
+        return start, len(raw) | (1 << 24)
+
+    def flush_fragment():
+        nonlocal frag_buf
+        if frag_buf:
+            frag_entries.append(write_block(bytes(frag_buf)))
+            frag_buf = bytearray()
+
+    def write_data(node, path):
+        nonlocal frag_buf
+        if isinstance(node, dict):
+            for name in sorted(node):
+                write_data(node[name], f"{path}/{name}")
+            return
+        blocks_start, sizes = len(out), []
+        full = len(node) // block_size if fragments else -(-len(node) // block_size)
+        for k in range(full):
+            block = node[k * block_size:(k + 1) * block_size]
+            if block == bytes(len(block)) and len(block) == block_size:
+                sizes.append(0)  # sparse
+            else:
+                sizes.append(write_block(block)[1])
+        tail = node[full * block_size:] if fragments else b""
+        frag_index, frag_offset = 0xFFFFFFFF, 0
+        if tail:
+            if len(frag_buf) + len(tail) > block_size:
+                flush_fragment()
+            frag_index, frag_offset = len(frag_entries), len(frag_buf)
+            frag_buf += tail
+        data_info[path] = (blocks_start, sizes, frag_index, frag_offset)
+
+    write_data(root, "")
+    flush_fragment()
+
+    inodes, dirs = _Metadata(compress), _Metadata(compress)
+
+    def ref_of(pos):
+        return (pos[0] << 16) | pos[1]
+
+    def write_file(path, content):
+        blocks_start, sizes, frag_index, frag_offset = data_info[path]
+        ref = ref_of(inodes.pos())
+        inodes.write(struct.pack("<4HII", 2, 0o644, 0, 0, 0, numbers[path]))
+        inodes.write(struct.pack("<IIII", blocks_start, frag_index, frag_offset, len(content)))
+        inodes.write(struct.pack(f"<{len(sizes)}I", *sizes))
+        return ref
+
+    def write_dir(node, path, parent_number):
+        children = []
+        for name in sorted(node):
+            child_path = f"{path}/{name}"
+            child = node[name]
+            if isinstance(child, dict):
+                children.append((name, write_dir(child, child_path, numbers[path]), numbers[child_path], 1))
+            else:
+                children.append((name, write_file(child_path, child), numbers[child_path], 2))
+        dir_block, dir_offset = dirs.pos()
+        listing, i = bytearray(), 0
+        while i < len(children):
+            start_block, group = children[i][1] >> 16, []
+            while i < len(children) and children[i][1] >> 16 == start_block and len(group) < 256:
+                group.append(children[i])
+                i += 1
+            base = group[0][2]
+            listing += struct.pack("<III", len(group) - 1, start_block, base)
+            for name, ref, number, itype in group:
+                encoded = name.encode()
+                listing += struct.pack("<HhHH", ref & 0xFFFF, number - base, itype, len(encoded) - 1) + encoded
+        dirs.write(bytes(listing))
+        ref = ref_of(inodes.pos())
+        inodes.write(struct.pack("<4HII", 1, 0o755, 0, 0, 0, numbers[path]))
+        inodes.write(struct.pack("<IIHHI", dir_block, 2 + len(children), len(listing) + 3, dir_offset, parent_number))
+        return ref
+
+    root_ref = write_dir(root, "", len(numbers) + 1)
+
+    inode_table_start = len(out)
+    out += inodes.finish()
+    directory_table_start = len(out)
+    out += dirs.finish()
+
+    frag_meta = _Metadata(compress)
+    for start, size in frag_entries:
+        frag_meta.write(struct.pack("<QII", start, size, 0))
+    frag_meta_start = len(out)
+    out += frag_meta.finish()
+    fragment_table_start = len(out)
+    for block_start in frag_meta.block_starts:
+        out += struct.pack("<Q", frag_meta_start + block_start)
+
+    id_meta = _Metadata(compress)
+    id_meta.write(struct.pack("<I", 0))
+    id_meta_start = len(out)
+    out += id_meta.finish()
+    id_table_start = len(out)
+    out += struct.pack("<Q", id_meta_start)
+
+    bytes_used = len(out)
+    out[:96] = struct.pack("<5I6H8Q", 0x73717368, len(numbers), 0, block_size, len(frag_entries), comp_id,
+                           block_size.bit_length() - 1, 0, 1, 4, 0, root_ref, bytes_used, id_table_start, INVALID,
+                           inode_table_start, directory_table_start, fragment_table_start, INVALID)
+    out += bytes(-len(out) % 4096)
+    return bytes(out)

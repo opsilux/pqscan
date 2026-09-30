@@ -1,0 +1,410 @@
+"""Scan files for cryptographic evidence, unpacking firmware and archives on the way."""
+
+import binascii
+import hashlib
+import math
+import os
+import re
+from collections import Counter
+from dataclasses import dataclass, field
+
+from . import signatures as sig
+from .unpack import Budget, BudgetExceeded, find_regions, firmware_metadata
+
+MAX_OFFSETS = 3       # offsets kept per evidence item (for the report / CBOM)
+MAX_COUNT = 10_000    # stop counting occurrences after this many
+DEFAULT_MAX_DEPTH = 5
+DEFAULT_MAX_UNPACK = 2 * 1024 ** 3
+
+
+@dataclass
+class Evidence:
+    label: str
+    kind: str
+    confidence: str
+    offsets: list
+    count: int
+
+
+@dataclass
+class Finding:
+    algorithm: sig.Algorithm
+    evidence: list = field(default_factory=list)
+
+    @property
+    def confidence(self):
+        return max((e.confidence for e in self.evidence), key=sig.CONFIDENCE_ORDER.index)
+
+
+@dataclass
+class FileResult:
+    path: str
+    inner: str = ""        # location inside the input file; "" for the input file itself
+    label: str = None      # what the unpacker recognised, e.g. "Linux kernel 5.15.167"
+    depth: int = 0
+    size: int = 0
+    sha256: str = ""
+    file_type: str = ""
+    findings: dict = field(default_factory=dict)   # algorithm name -> Finding
+    libraries: dict = field(default_factory=dict)  # library name -> version string or file name
+    unpacked: list = field(default_factory=list)   # descriptions of what was unpacked from this blob
+    notes: list = field(default_factory=list)      # warnings: unsupported formats, budget, entropy
+    firmware: str = None                           # firmware description from metadata, if any
+    duplicate_of: str = None                       # identical content was already scanned at this path
+    error: str = None
+
+    @property
+    def display(self):
+        name = self.inner or self.path
+        return f"{name} [{self.label}]" if self.label else name
+
+    def add(self, algorithm, evidence):
+        finding = self.findings.setdefault(algorithm, Finding(sig.ALGORITHMS[algorithm]))
+        for existing in finding.evidence:
+            if (existing.label, existing.kind) == (evidence.label, evidence.kind):
+                existing.count += evidence.count
+                existing.offsets = sorted(existing.offsets + evidence.offsets)[:MAX_OFFSETS]
+                return
+        finding.evidence.append(evidence)
+
+    def filtered(self, min_confidence="low", signing=None):
+        """Findings at or above `min_confidence`; `signing` True/False keeps only / drops code signatures."""
+        floor = sig.CONFIDENCE_ORDER.index(min_confidence)
+        return [f for f in self.findings.values()
+                if sig.CONFIDENCE_ORDER.index(f.confidence) >= floor
+                and (signing is None or f.algorithm.signing == signing)]
+
+    def worst_risk(self, min_confidence="low", signing=False):
+        risks = [f.algorithm.risk for f in self.filtered(min_confidence, signing)]
+        return min(risks, key=sig.RISK_ORDER.index) if risks else None
+
+
+# ---------------------------------------------------------------- low-level search
+
+def _is_word_byte(b):
+    return 48 <= b <= 57 or 65 <= b <= 90 or 97 <= b <= 122
+
+
+def _find_all(data, needle, whole_word=False, char_width=1):
+    offsets, count, start = [], 0, 0
+    while count < MAX_COUNT:
+        i = data.find(needle, start)
+        if i < 0:
+            break
+        start = i + 1
+        if whole_word:
+            before = data[i - char_width] if i >= char_width else 0
+            after_i = i + len(needle)
+            after = data[after_i] if after_i < len(data) else 0
+            if _is_word_byte(before) or (not needle.endswith(b"\0") and _is_word_byte(after)):
+                continue
+        count += 1
+        if len(offsets) < MAX_OFFSETS:
+            offsets.append(i)
+    return offsets, count
+
+
+_ELF_MACHINES = {3: "x86", 8: "MIPS", 20: "PowerPC", 21: "PowerPC64", 40: "ARM", 62: "x86-64",
+                 183: "AArch64", 243: "RISC-V"}
+_MAGICS = [
+    (b"MZ", "PE"), (b"hsqs", "SquashFS"), (b"\x27\x05\x19\x56", "U-Boot image"),
+    (b"\x1f\x8b", "gzip"), (b"\xfd7zXZ\x00", "xz"), (b"BZh", "bzip2"), (b"\x28\xb5\x2f\xfd", "zstd"),
+    (b"PK\x03\x04", "ZIP/JAR/APK"), (b"07070", "cpio"), (b"\xd0\x0d\xfe\xed", "device tree / FIT"),
+    (b"\xca\xfe\xba\xbe", "Mach-O universal / Java class"), (b"\xfe\xed\xfa", "Mach-O"), (b"\xce\xfa\xed\xfe", "Mach-O"),
+    (b"\xcf\xfa\xed\xfe", "Mach-O"), (b"-----BEGIN", "PEM"), (b"#!", "script"),
+]
+
+
+def detect_file_type(head):
+    if head[:4] == b"\x7fELF" and len(head) >= 20:
+        order = "little" if head[5] == 1 else "big"
+        machine = int.from_bytes(head[18:20], order)
+        bits = {1: "32", 2: "64"}.get(head[4], "?")
+        return f"ELF {_ELF_MACHINES.get(machine, f'machine {machine}')} {bits}-bit {'LE' if order == 'little' else 'BE'}"
+    for magic, name in _MAGICS:
+        if head.startswith(magic):
+            return name
+    if head[257:262] == b"ustar":
+        return "tar"
+    return "data"
+
+
+def pe_signature_range(data):
+    """(start, end) of the Authenticode certificate table in a PE file, or None."""
+    try:
+        if data[:2] != b"MZ":
+            return None
+        pe = int.from_bytes(data[0x3C:0x40], "little")
+        if data[pe:pe + 4] != b"PE\0\0":
+            return None
+        opt = pe + 24
+        magic = int.from_bytes(data[opt:opt + 2], "little")
+        dirs = opt + {0x10B: 96, 0x20B: 112}[magic]
+        entry = dirs + 4 * 8  # IMAGE_DIRECTORY_ENTRY_SECURITY; its address is a file offset
+        start = int.from_bytes(data[entry:entry + 4], "little")
+        size = int.from_bytes(data[entry + 4:entry + 8], "little")
+    except (KeyError, IndexError, ValueError):
+        return None
+    if size == 0 or start == 0 or start + size > len(data):
+        return None
+    return start, start + size
+
+
+def scan_code_signature(blob, base, result):
+    found = False
+    for algorithm, oid in sig.CODE_SIGNATURE_OIDS:
+        offsets, count = _find_all(blob, oid)
+        if count:
+            found = True
+            label = f"Authenticode {oid.hex()}"
+            result.add(algorithm, Evidence(label, "code-signature", "high", [base + o for o in offsets], count))
+    if not found:
+        result.add("Code signature (other)", Evidence("Authenticode blob", "code-signature", "high", [base], 1))
+
+
+# ---------------------------------------------------------------- scanning one blob
+
+# A complete PEM block: header, at least a few lines of base64, matching footer.
+_PEM_BLOCK = re.compile(rb"-----BEGIN ([A-Z0-9 ]{1,40})-----([A-Za-z0-9+/=\s]{40,200000}?)-----END \1-----")
+_OID_PATTERNS = [(p.algorithm, p.label, pattern)
+                 for p in sig.BYTE_PATTERNS if p.kind == "oid" for pattern in p.patterns]
+
+
+def _pem_material(block_type):
+    if "PRIVATE KEY" in block_type:
+        return "Embedded private key"
+    if "PUBLIC KEY" in block_type:
+        return "Embedded public key"
+    if "CERTIFICATE" in block_type:
+        return "X.509 certificate"
+    return None
+
+
+def scan_pem(data, result, base=0):
+    """Decode complete PEM blocks: count keys/certificates and the algorithms named inside them."""
+    counts = {}
+
+    def count(algorithm, label, offset):
+        entry = counts.setdefault((algorithm, label), [0, base + offset])
+        entry[0] += 1
+
+    for m in _PEM_BLOCK.finditer(data):
+        try:
+            decoded = binascii.a2b_base64(re.sub(rb"\s+", b"", m.group(2)))
+        except binascii.Error:
+            continue
+        block_type = bytes(m.group(1)).decode("ascii")
+        material = _pem_material(block_type)
+        if material:
+            count(material, f"{block_type} (PEM block)", m.start())
+        kind = block_type.lower()
+        for algorithm, label, pattern in _OID_PATTERNS:
+            if pattern in decoded:
+                count(algorithm, f"{kind} (decoded): {label}", m.start())
+        for algorithm, name in sig.SSH_KEY_TYPES:
+            if name in decoded:
+                count(algorithm, f"{kind} (decoded): {name.decode()}", m.start())
+    for (algorithm, label), (n, first) in counts.items():
+        result.add(algorithm, Evidence(label, "pem", "high", [first], n))
+
+
+_TEXT_BYTES = bytes(range(32, 127)) + b"\t\n\r"
+
+
+def is_text(data, sample=8192):
+    """Scripts, configs, JS, HTML: crypto names there are mentions, not compiled-in code."""
+    head = bytes(data[:sample])
+    if not head or b"\0" in head:
+        return False
+    return len(head.translate(None, _TEXT_BYTES)) <= 0.05 * len(head)
+
+
+def _word_offset(data, word, width):
+    i = data.find(word.to_bytes(width, "little"))
+    return i if i >= 0 else data.find(word.to_bytes(width, "big"))
+
+
+CONSTANT_PROBES = 8
+
+
+def scan_bytes(data, result, text=False, base=0):
+    """Scan one blob (or one gap of it, starting at file offset `base`).
+
+    In text files, API and protocol names count as low-confidence mentions.
+    """
+    def add(algorithm, label, kind, confidence, offsets, count):
+        result.add(algorithm, Evidence(label, kind, confidence, [base + o for o in offsets], count))
+
+    for p in sig.BYTE_PATTERNS:
+        offsets, count = [], 0
+        for pattern in p.patterns:
+            o, n = _find_all(data, pattern)
+            offsets += o
+            count += n
+        if count:
+            add(p.algorithm, p.label, p.kind, p.confidence, sorted(offsets)[:MAX_OFFSETS], count)
+
+    for cs in sig.CONSTANT_SETS:
+        # Implementations carry all of their constants or none, so a handful of probes decides
+        # whether the full count (up to 2 searches per word) is worth doing.
+        found = [o for o in (_word_offset(data, w, cs.width) for w in cs.words[:CONSTANT_PROBES]) if o >= 0]
+        if len(found) < min(2, cs.min_hits):
+            continue
+        found += [o for o in (_word_offset(data, w, cs.width) for w in cs.words[CONSTANT_PROBES:]) if o >= 0]
+        if len(found) >= cs.min_hits:
+            add(cs.algorithm, f"{cs.label} ({len(found)}/{len(cs.words)})", cs.kind, cs.confidence,
+                sorted(found)[:MAX_OFFSETS], len(found))
+
+    present = {}
+    for t in sig.STRING_TOKENS:
+        if t.requires:
+            if t.requires not in present:
+                present[t.requires] = re.search(re.escape(t.requires.encode()), data, re.IGNORECASE) is not None
+            if not present[t.requires]:
+                continue
+        needle = t.token.encode("utf-16-le") if t.wide else t.token.encode()
+        offsets, count = _find_all(data, needle, t.whole_word, 2 if t.wide else 1)
+        if count:
+            if text and t.kind == "string":
+                add(t.algorithm, t.shown, "text-mention", "low", offsets, count)
+            else:
+                add(t.algorithm, t.shown, t.kind, t.confidence, offsets, count)
+
+    if b"-----BEGIN " in data:
+        scan_pem(data, result, base)
+
+    for library, patterns in sig.LIBRARY_PATTERNS.items():
+        if library in result.libraries:
+            continue
+        for anchor, pattern in patterns:
+            m = re.search(pattern, data) if anchor in data else None
+            if m:
+                result.libraries[library] = bytes(m.group()).decode("ascii", "replace")
+                break
+
+
+def _gaps(size, covered):
+    """The parts of [0, size) outside the covered ranges (which were unpacked and scanned as members)."""
+    pos = 0
+    for start, end in sorted(covered):
+        if start > pos:
+            yield pos, start
+        pos = max(pos, end)
+    if pos < size:
+        yield pos, size
+
+
+def _entropy(data, sample=4 * 1024 * 1024):
+    chunk = data[:sample]
+    n = len(chunk)
+    return -sum(c / n * math.log2(c / n) for c in Counter(chunk).values()) if n else 0.0
+
+
+# ---------------------------------------------------------------- recursive pipeline
+
+@dataclass
+class _Context:
+    budget: Budget
+    max_depth: int
+    results: list = field(default_factory=list)
+    seen: dict = field(default_factory=dict)   # sha256 -> first FileResult with that content
+    exhausted: bool = False
+
+
+def _scan_blob(result, data, ctx):
+    result.size = len(data)
+    result.sha256 = hashlib.sha256(data).hexdigest()
+    result.file_type = detect_file_type(data[:264])
+    ctx.results.append(result)
+    if not data:
+        return
+    first = ctx.seen.setdefault(result.sha256, result)
+    if first is not result:  # same content seen before (hard links, duplicated libraries)
+        result.duplicate_of = first.display
+        result.findings, result.libraries = first.findings, first.libraries
+        return
+
+    regions = []
+    if result.depth < ctx.max_depth and not ctx.exhausted:
+        regions, notes = find_regions(data, ctx.budget)
+        result.notes += notes
+        ctx.exhausted = ctx.exhausted or ctx.budget.left == 0
+    covered = [(r.start, r.end) for r in regions]
+    signature = pe_signature_range(data)
+    if signature:
+        covered.append(signature)
+    text = is_text(data)
+    if covered:
+        for start, end in _gaps(len(data), covered):
+            scan_bytes(data[start:end], result, text=text, base=start)
+    else:
+        scan_bytes(data, result, text=text)
+    if signature:
+        scan_code_signature(data[signature[0]:signature[1]], signature[0], result)
+
+    if result.depth == 0:
+        result.firmware = firmware_metadata(data)
+        if result.firmware and result.file_type == "data":
+            result.file_type = "firmware image"
+        if not regions and not result.findings and len(data) >= 64 * 1024:
+            entropy = _entropy(data)
+            if entropy > 7.9:
+                result.notes.append(f"entropy {entropy:.2f} bits/byte and no known container format: "
+                                    "likely encrypted, or compressed with an unsupported method")
+
+    for region in regions:
+        count = 0
+        try:
+            for member in region.members:
+                count += 1
+                child = FileResult(path=f"{result.path}!{member.name}",
+                                   inner=f"{result.inner}!{member.name}" if result.inner else member.name,
+                                   label=getattr(member, "label", None), depth=result.depth + 1)
+                _scan_blob(child, member.data, ctx)
+        except BudgetExceeded:
+            region.notes.append("unpack budget exhausted: raise --max-unpack to go deeper")
+            ctx.exhausted = True
+        except Exception as exc:  # a damaged container must not abort the whole scan
+            region.notes.append(f"{region.label}: unpacking stopped ({type(exc).__name__}: {exc})")
+        result.unpacked.append(region.label + (f", {count:,} files" if count > 1 else ""))
+        result.notes += region.notes
+
+
+def scan_path(path, max_depth=DEFAULT_MAX_DEPTH, max_unpack=DEFAULT_MAX_UNPACK, max_size=None):
+    """Scan one file. Returns [the file itself, *everything unpacked from it, depth-first]."""
+    top = FileResult(path=path)
+    try:
+        size = os.path.getsize(path)
+        if max_size is not None and size > max_size:
+            top.size, top.error = size, "larger than --max-size, skipped"
+            return [top]
+        with open(path, "rb") as fh:
+            data = fh.read()  # bytes, not mmap: bytes.find is ~10x faster than mmap.find
+    except OSError as exc:
+        top.error = str(exc)
+        return [top]
+    ctx = _Context(Budget(max_unpack), max_depth)
+    _scan_blob(top, data, ctx)
+    return ctx.results
+
+
+def scan_file(path, **kwargs):
+    """Scan one file and return only its own result."""
+    return scan_path(path, **kwargs)[0]
+
+
+def iter_files(paths, max_size):
+    for root in paths:
+        if os.path.isfile(root):
+            yield root
+            continue
+        for dirpath, _, names in os.walk(root):
+            for name in sorted(names):
+                full = os.path.join(dirpath, name)
+                if os.path.islink(full):
+                    continue
+                try:
+                    if os.path.getsize(full) <= max_size:
+                        yield full
+                except OSError:
+                    continue

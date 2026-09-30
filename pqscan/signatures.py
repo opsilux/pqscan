@@ -1,0 +1,284 @@
+"""Detection signatures and per-algorithm risk metadata."""
+
+from dataclasses import dataclass
+
+from . import constants as c
+
+# Risk categories, ordered from worst to best.
+QUANTUM_VULNERABLE = "quantum-vulnerable"  # broken by Shor's algorithm
+CLASSICALLY_WEAK = "classically-weak"      # already broken or deprecated today
+REVIEW = "review"                          # symmetric/hash: security depends on key/output size (Grover)
+QUANTUM_RESISTANT = "quantum-resistant"
+INFO = "info"                              # libraries, certificates: context, not a verdict
+
+RISK_ORDER = [QUANTUM_VULNERABLE, CLASSICALLY_WEAK, REVIEW, QUANTUM_RESISTANT, INFO]
+CONFIDENCE_ORDER = ["low", "medium", "high"]
+
+
+@dataclass(frozen=True)
+class Algorithm:
+    name: str
+    primitive: str          # CycloneDX 1.6 primitive enum
+    risk: str
+    nist_level: int = None  # CycloneDX nistQuantumSecurityLevel, 0 = no quantum security
+    asset_type: str = "algorithm"
+    note: str = ""
+    signing: bool = False   # describes how the file is signed, not what the program does
+
+
+_A = Algorithm
+ALGORITHMS = {a.name: a for a in [
+    _A("RSA", "pke", QUANTUM_VULNERABLE, 0, note="Replace with ML-KEM (encryption) / ML-DSA (signatures)"),
+    _A("ECDSA", "signature", QUANTUM_VULNERABLE, 0, note="Replace with ML-DSA or SLH-DSA"),
+    _A("ECDH", "key-agree", QUANTUM_VULNERABLE, 0, note="Replace with ML-KEM or hybrid X25519MLKEM768"),
+    _A("ECC P-256", "other", QUANTUM_VULNERABLE, 0, note="Elliptic curve: usable for ECDSA/ECDH"),
+    _A("ECC P-384", "other", QUANTUM_VULNERABLE, 0, note="Elliptic curve: usable for ECDSA/ECDH"),
+    _A("ECC P-521", "other", QUANTUM_VULNERABLE, 0, note="Elliptic curve: usable for ECDSA/ECDH"),
+    _A("ECC secp256k1", "other", QUANTUM_VULNERABLE, 0, note="Bitcoin/Ethereum curve"),
+    _A("ECC (generic)", "other", QUANTUM_VULNERABLE, 0, note="Elliptic-curve API in use"),
+    _A("Ed25519", "signature", QUANTUM_VULNERABLE, 0, note="Replace with ML-DSA or SLH-DSA"),
+    _A("X25519", "key-agree", QUANTUM_VULNERABLE, 0, note="Use hybrid X25519MLKEM768"),
+    _A("Curve25519", "other", QUANTUM_VULNERABLE, 0, note="Used by X25519/Ed25519"),
+    _A("DH", "key-agree", QUANTUM_VULNERABLE, 0, note="Replace with ML-KEM"),
+    _A("DSA", "signature", QUANTUM_VULNERABLE, 0, note="Deprecated even classically"),
+    _A("MD5", "hash", CLASSICALLY_WEAK, 0, note="Collisions are practical today"),
+    _A("SHA-1", "hash", CLASSICALLY_WEAK, 0, note="Collisions are practical today"),
+    _A("Blowfish", "block-cipher", CLASSICALLY_WEAK, note="64-bit block (Sweet32)"),
+    _A("DES/3DES", "block-cipher", CLASSICALLY_WEAK, 0, note="Deprecated"),
+    _A("RC4", "stream-cipher", CLASSICALLY_WEAK, 0, note="Broken"),
+    _A("AES", "block-cipher", REVIEW, note="Key size unknown: AES-256 is quantum-safe, AES-128 is weakened by Grover"),
+    _A("AES-128", "block-cipher", REVIEW, 1, note="Consider AES-256 for long-lived secrets"),
+    _A("AES-256", "block-cipher", QUANTUM_RESISTANT, 5),
+    _A("Salsa20/ChaCha20 (128-bit key)", "stream-cipher", REVIEW, 1),
+    _A("Salsa20/ChaCha20", "stream-cipher", QUANTUM_RESISTANT, 5),
+    _A("SHA-256", "hash", QUANTUM_RESISTANT, 2),
+    _A("SHA-512", "hash", QUANTUM_RESISTANT, 4),
+    _A("SHA-3/Keccak", "hash", QUANTUM_RESISTANT),
+    _A("ML-KEM (Kyber)", "kem", QUANTUM_RESISTANT, note="Post-quantum KEM (FIPS 203)"),
+    _A("ML-DSA (Dilithium)", "signature", QUANTUM_RESISTANT, note="Post-quantum signature (FIPS 204)"),
+    _A("SLH-DSA (SPHINCS+)", "signature", QUANTUM_RESISTANT, note="Post-quantum signature (FIPS 205)"),
+    _A("Falcon (FN-DSA)", "signature", QUANTUM_RESISTANT, note="Post-quantum signature"),
+    _A("NTRU Prime (sntrup761)", "kem", QUANTUM_RESISTANT,
+       note="Post-quantum KEM, hybrid with X25519 in SSH; not NIST-standardised (ML-KEM hybrids are the "
+            "compliance target)"),
+    _A("HQC / FrodoKEM / McEliece", "kem", QUANTUM_RESISTANT, note="Post-quantum KEM (alternative candidates)"),
+    _A("LMS / XMSS", "signature", QUANTUM_RESISTANT,
+       note="Stateful hash-based signature (NIST SP 800-208); CNSA 2.0 choice for firmware signing"),
+    _A("Embedded private key", "other", QUANTUM_VULNERABLE, asset_type="related-crypto-material",
+       note="Private key shipped inside the binary: a security issue on its own"),
+    _A("Embedded public key", "other", INFO, asset_type="related-crypto-material"),
+    _A("X.509 certificate", "other", INFO, asset_type="certificate"),
+    _A("Windows CNG", "other", INFO, note="Algorithm chosen at runtime: see CNG identifiers"),
+    _A("Code signature (RSA)", "signature", QUANTUM_VULNERABLE, 0, signing=True,
+       note="CNSA 2.0: software/firmware signing must be quantum-safe by 2030"),
+    _A("Code signature (ECDSA)", "signature", QUANTUM_VULNERABLE, 0, signing=True,
+       note="CNSA 2.0: software/firmware signing must be quantum-safe by 2030"),
+    _A("Code signature (other)", "signature", INFO, signing=True,
+       note="Signed, but the signature algorithm was not recognised"),
+]}
+
+# OIDs inside a PE Authenticode blob describe how the file is signed, not what the program does.
+CODE_SIGNATURE_OIDS = [
+    ("Code signature (RSA)", c.der_oid("1.2.840.113549.1.1.1")),
+    ("Code signature (RSA)", c.der_oid("1.2.840.113549.1.1.11")),
+    ("Code signature (RSA)", c.der_oid("1.2.840.113549.1.1.12")),
+    ("Code signature (ECDSA)", c.der_oid("1.2.840.10045.2.1")),
+    ("Code signature (ECDSA)", c.der_oid("1.2.840.10045.4.3.2")),
+    ("Code signature (ECDSA)", c.der_oid("1.2.840.10045.4.3.3")),
+]
+
+
+# ---------------------------------------------------------------- signature types
+
+@dataclass(frozen=True)
+class BytePattern:
+    """Exact byte sequences (tables, curve parameters, OIDs)."""
+    algorithm: str
+    label: str
+    patterns: tuple
+    confidence: str
+    kind: str = "constant"
+
+
+@dataclass(frozen=True)
+class ConstantSet:
+    """Individual words that may be scattered as immediates in unrolled code."""
+    algorithm: str
+    label: str
+    words: tuple
+    width: int
+    min_hits: int
+    confidence: str = "medium"
+    kind: str = "constant"
+
+
+@dataclass(frozen=True)
+class StringToken:
+    """API names, library identifiers, protocol names, PEM markers."""
+    algorithm: str
+    token: str
+    confidence: str
+    kind: str = "string"
+    whole_word: bool = False  # require non-alphanumeric neighbours (for short tokens)
+    wide: bool = False        # search as UTF-16LE instead of ASCII (Windows CNG identifiers)
+    requires: str = None      # only count when this other token is present too (case-insensitive)
+    label: str = None         # shown instead of the raw token when the token alone is cryptic
+
+    @property
+    def shown(self):
+        return self.label or (self.token.rstrip("\0") + (" (UTF-16)" if self.wide else ""))
+
+
+def _table(words, width, n=8):
+    head = words[:n]
+    return (c.words_le(head, width), c.words_be(head, width))
+
+
+BYTE_PATTERNS = [
+    BytePattern("AES", "AES S-box", (c.aes_sbox(),), "high"),
+    BytePattern("AES", "AES inverse S-box", (c.aes_inv_sbox(),), "high"),
+    BytePattern("AES", "AES T-table (Te0)", _table(c.aes_te0(), 4), "high"),
+    BytePattern("SHA-256", "SHA-256 round constants", _table(c.sha256_k(), 4), "high"),
+    BytePattern("SHA-256", "SHA-256 initial hash", _table(c.sha256_h(), 4), "high"),
+    BytePattern("SHA-512", "SHA-512 round constants", _table(c.sha512_k(), 8, 4), "high"),
+    BytePattern("SHA-512", "SHA-512 initial hash", _table(c.sha512_h(), 8, 4), "high"),
+    BytePattern("SHA-1", "SHA-1 initial hash (5 words)", _table(c.SHA1_H, 4, 5), "high"),
+    BytePattern("MD5", "MD5 sine table", _table(c.md5_t(), 4), "high"),
+    BytePattern("SHA-3/Keccak", "Keccak round constants", _table(c.keccak_rc(), 8, 4), "high"),
+    BytePattern("Blowfish", "Blowfish P-array (pi)", _table(c.BLOWFISH_P, 4, 6), "high"),
+    BytePattern("Salsa20/ChaCha20", "sigma 'expand 32-byte k'", (b"expand 32-byte k",), "high"),
+    BytePattern("Salsa20/ChaCha20 (128-bit key)", "tau 'expand 16-byte k'", (b"expand 16-byte k",), "high"),
+
+    BytePattern("ECC P-256", "P-256 field prime", tuple(c.int_all(c.P256_P, 32)), "high"),
+    BytePattern("ECC P-256", "P-256 group order", tuple(c.int_all(c.P256_N, 32)), "high"),
+    BytePattern("ECC P-256", "P-256 generator x", tuple(c.int_all(c.P256_GX, 32)), "high"),
+    BytePattern("ECC P-256", "P-256 coefficient b", tuple(c.int_all(c.P256_B, 32)), "high"),
+    BytePattern("ECC P-384", "P-384 field prime", tuple(c.int_all(c.P384_P, 48)), "high"),
+    BytePattern("ECC secp256k1", "secp256k1 field prime", tuple(c.int_all(c.SECP256K1_P, 32)), "high"),
+    BytePattern("ECC secp256k1", "secp256k1 group order", tuple(c.int_all(c.SECP256K1_N, 32)), "high"),
+    BytePattern("ECC secp256k1", "secp256k1 generator x", tuple(c.int_all(c.SECP256K1_GX, 32)), "high"),
+    BytePattern("Curve25519", "Curve25519 field prime", tuple(c.int_all(c.CURVE25519_P, 32)), "high"),
+    BytePattern("Ed25519", "Ed25519 constant d", tuple(c.int_all(c.ED25519_D, 32)), "high"),
+    BytePattern("Ed25519", "Ed25519 base point y", tuple(c.int_all(c.ED25519_BY, 32)), "high"),
+    # P-521's prime (2^521 - 1) is a run of 0xFF bytes, which matches erased flash: detect via OID only.
+
+    BytePattern("RSA", "OID rsaEncryption", (c.der_oid("1.2.840.113549.1.1.1"),), "medium", "oid"),
+    BytePattern("RSA", "OID sha256WithRSAEncryption", (c.der_oid("1.2.840.113549.1.1.11"),), "medium", "oid"),
+    BytePattern("RSA", "OID RSASSA-PSS", (c.der_oid("1.2.840.113549.1.1.10"),), "medium", "oid"),
+    BytePattern("ECC (generic)", "OID id-ecPublicKey", (c.der_oid("1.2.840.10045.2.1"),), "medium", "oid"),
+    BytePattern("ECDSA", "OID ecdsa-with-SHA256", (c.der_oid("1.2.840.10045.4.3.2"),), "medium", "oid"),
+    BytePattern("ECDSA", "OID ecdsa-with-SHA384", (c.der_oid("1.2.840.10045.4.3.3"),), "medium", "oid"),
+    BytePattern("ECC P-256", "OID prime256v1", (c.der_oid("1.2.840.10045.3.1.7"),), "medium", "oid"),
+    BytePattern("ECC P-384", "OID secp384r1", (c.der_oid("1.3.132.0.34"),), "medium", "oid"),
+    BytePattern("ECC P-521", "OID secp521r1", (c.der_oid("1.3.132.0.35"),), "medium", "oid"),
+    BytePattern("ECC secp256k1", "OID secp256k1", (c.der_oid("1.3.132.0.10"),), "medium", "oid"),
+    BytePattern("DH", "OID dhpublicnumber", (c.der_oid("1.2.840.10046.2.1"),), "medium", "oid"),
+    BytePattern("DSA", "OID id-dsa", (c.der_oid("1.2.840.10040.4.1"),), "medium", "oid"),
+    BytePattern("Ed25519", "OID id-Ed25519", (c.der_oid("1.3.101.112"),), "medium", "oid"),
+    BytePattern("X25519", "OID id-X25519", (c.der_oid("1.3.101.110"),), "medium", "oid"),
+    BytePattern("ML-KEM (Kyber)", "OID ML-KEM-512/768/1024",
+                tuple(c.der_oid(f"2.16.840.1.101.3.4.4.{i}") for i in (1, 2, 3)), "medium", "oid"),
+    BytePattern("ML-DSA (Dilithium)", "OID ML-DSA-44/65/87",
+                tuple(c.der_oid(f"2.16.840.1.101.3.4.3.{i}") for i in (17, 18, 19)), "medium", "oid"),
+]
+
+CONSTANT_SETS = [
+    ConstantSet("SHA-256", "SHA-256 constants as immediates", tuple(c.sha256_k()), 4, 16),
+    ConstantSet("MD5", "MD5 constants as immediates", tuple(c.md5_t()), 4, 16),
+    ConstantSet("SHA-1", "SHA-1 round constants as immediates", tuple(c.SHA1_K), 4, 4),
+    ConstantSet("SHA-512", "SHA-512 constants as immediates", tuple(c.sha512_k()), 8, 16),
+]
+
+
+def _tokens(algorithm, confidence, *tokens, **kw):
+    return [StringToken(algorithm, t, confidence, **kw) for t in tokens]
+
+
+_PEM = "key-material"
+STRING_TOKENS = [
+    # RSA
+    *_tokens("RSA", "high", "RSA_public_encrypt", "RSA_private_decrypt", "RSA_generate_key_ex",
+             "RSA_sign", "RSA_verify", "PEM_read_bio_RSAPrivateKey", "mbedtls_rsa_", "wc_RsaPublicEncrypt",
+             "wc_RsaSSL_Sign", "RSACryptoServiceProvider", "RSA/ECB/", "SHA256withRSA", "crypto/rsa",
+             "ssh-rsa", "rsa-sha2-256"),
+    # ECDSA / ECDH / generic EC
+    *_tokens("ECDSA", "high", "ECDSA_sign", "ECDSA_verify", "ECDSA_do_sign", "mbedtls_ecdsa_",
+             "wc_ecc_sign_hash", "SHA256withECDSA", "crypto/ecdsa", "ecdsa-sha2-nistp256", "ECDsaCng"),
+    *_tokens("ECDH", "high", "ECDH_compute_key", "mbedtls_ecdh_", "wc_ecc_shared_secret", "crypto/ecdh",
+             "ecdh-sha2-nistp256"),
+    *_tokens("ECC (generic)", "high", "EC_KEY_new_by_curve_name", "EC_POINT_mul", "crypto/elliptic",
+             "mbedtls_ecp_mul", "wc_ecc_make_key"),
+    # Linux kernel crypto API algorithm names (module signing, keyrings, IPsec, WireGuard)
+    *_tokens("RSA", "high", "rsa-generic", "pkcs1pad(rsa"),
+    *_tokens("DH", "high", "dh-generic", whole_word=True),
+    *_tokens("ECDH", "high", "ecdh-nist-p256", "ecdh-nist-p384"),
+    *_tokens("ECDSA", "high", "ecdsa-nist-p256", "ecdsa-nist-p384"),
+    *_tokens("X25519", "high", "curve25519-generic"),
+    *_tokens("ECC P-256", "medium", "prime256v1", "secp256r1", "nistp256"),
+    *_tokens("ECC P-384", "medium", "secp384r1", "nistp384"),
+    *_tokens("ECC P-521", "medium", "secp521r1", "nistp521"),
+    *_tokens("ECC secp256k1", "medium", "secp256k1"),
+    # 25519 family
+    *_tokens("Ed25519", "high", "ssh-ed25519", "crypto_sign_ed25519", "ED25519_sign", "crypto/ed25519"),
+    *_tokens("X25519", "high", "crypto_scalarmult_curve25519", "crypto_box_keypair", "curve25519-sha256"),
+    *_tokens("X25519", "medium", "X25519", whole_word=True),
+    # DH / DSA: whole_word so "ECDH_compute_key" / "ECDSA_do_sign" don't count as DH / DSA
+    *_tokens("DH", "high", "DH_generate_key", "DH_compute_key", whole_word=True),
+    *_tokens("DH", "high", "mbedtls_dhm_", "diffie-hellman-group"),
+    *_tokens("DSA", "high", "DSA_generate_key", "DSA_do_sign", whole_word=True),
+    *_tokens("DSA", "high", "ssh-dss"),
+    # classically weak
+    *_tokens("MD5", "medium", "MD5_Init", "MD5_Update", "EVP_md5"),
+    *_tokens("SHA-1", "medium", "SHA1_Init", "SHA1_Update", "EVP_sha1"),
+    *_tokens("DES/3DES", "medium", "DES_set_key", "DES_ecb_encrypt", "EVP_des_ede3", "DES-EDE3", "TripleDES"),
+    *_tokens("RC4", "medium", "RC4_set_key", "EVP_rc4"),
+    # symmetric with known key size
+    *_tokens("AES-128", "medium", "EVP_aes_128_", "aes-128-", "AES128-"),
+    *_tokens("AES-256", "medium", "EVP_aes_256_", "aes-256-", "AES256-"),
+    # post-quantum
+    # post-quantum (TLS group names are CamelCase, SSH algorithm names are lower case)
+    *_tokens("ML-KEM (Kyber)", "high", "ML-KEM", "MLKEM", "mlkem512", "mlkem768", "mlkem1024", "Kyber512",
+             "Kyber768", "Kyber1024", "kyber512", "kyber768", "kyber1024", "OQS_KEM_"),
+    *_tokens("ML-DSA (Dilithium)", "high", "ML-DSA", "mldsa44", "mldsa65", "mldsa87", "Dilithium", "dilithium",
+             "OQS_SIG_"),
+    *_tokens("SLH-DSA (SPHINCS+)", "high", "SLH-DSA", "SPHINCS", "sphincs"),
+    *_tokens("Falcon (FN-DSA)", "high", "Falcon-512", "Falcon-1024", "falcon512", "falcon1024", "FN-DSA"),
+    *_tokens("NTRU Prime (sntrup761)", "high", "sntrup761"),
+    *_tokens("HQC / FrodoKEM / McEliece", "high", "HQC-128", "HQC-192", "HQC-256", "FrodoKEM", "frodokem",
+             "mceliece348864", "mceliece460896", "mceliece6688128", "mceliece8192128"),
+    *_tokens("LMS / XMSS", "high", "LMS_SHA256_M32", "XMSS_SHA2", "XMSSMT_SHA2", "xmss_sign", "lms_sign"),
+    # Embedded keys and certificates are detected from complete PEM blocks (scanner.scan_pem):
+    # a lone "-----BEGIN ... KEY-----" is usually just the header constant of a PEM parser.
+    # signify / OpenWrt usign / minisign keys and signatures are always Ed25519
+    StringToken("Ed25519", "untrusted comment:", "high", kind=_PEM, label="signify/usign key or signature"),
+    # Windows CNG: the DLL tells us CNG is used; the wide algorithm IDs tell us which algorithms.
+    *_tokens("Windows CNG", "high", "BCryptOpenAlgorithmProvider", "NCryptCreatePersistedKey"),
+    *[StringToken(alg, ident + "\0", "medium", whole_word=True, wide=True, requires="bcrypt.dll")
+      for alg, ident in [("RSA", "RSA"), ("ECDSA", "ECDSA_P256"), ("ECDSA", "ECDSA_P384"),
+                         ("ECDH", "ECDH_P256"), ("ECDH", "ECDH_P384"), ("DH", "DH"), ("DSA", "DSA"),
+                         ("ECDSA", "ECDSA"), ("ECDH", "ECDH")]],
+]
+
+# Key types named inside decoded OpenSSH key blobs (not DER, so the OID patterns don't apply).
+SSH_KEY_TYPES = [
+    ("RSA", b"ssh-rsa"), ("Ed25519", b"ssh-ed25519"), ("ECDSA", b"ecdsa-sha2-nistp"), ("DSA", b"ssh-dss"),
+]
+
+# Library -> [(anchor, regex)], tried in order. The regex only runs when its plain-bytes anchor is
+# present (a cheap check), and the first match becomes the reported description: a version banner
+# when the library is compiled in, or the file name when it is dynamically linked.
+_LIBCRYPTO_FILE = rb"(?i:libcrypto[-\w.]*\.(?:dll|dylib|so(?:\.[\d.]+)?))"
+LIBRARY_PATTERNS = {
+    "OpenSSL": [(b"OpenSSL ", rb"OpenSSL \d+\.\d+\.\d+[a-z]*(?:-\w+)? +\d{1,2} [A-Z][a-z]{2} \d{4}"),
+                (b"ibcrypto", _LIBCRYPTO_FILE), (b"IBCRYPTO", _LIBCRYPTO_FILE)],
+    "LibreSSL": [(b"LibreSSL", rb"LibreSSL \d+\.\d+\.\d+")],
+    "BoringSSL": [(b"BoringSSL", rb"BoringSSL")],
+    "mbed TLS": [(b"bed TLS", rb"[Mm]bed TLS \d+\.\d+\.\d+"), (b"libmbed", rb"libmbed(?:crypto|tls|x509)\.so[\d.]*"),
+                 (b"mbedtls_ssl_", rb"mbedtls_ssl_")],
+    "wolfSSL": [(b"libwolfssl", rb"libwolfssl[-\w.]*\.so[\d.]*"), (b"wolfSSL", rb"wolfSSL")],
+    "Dropbear SSH": [(b"SSH-2.0-dropbear", rb"SSH-2\.0-dropbear(?:_\d{4}\.\d+)?")],
+    "libgcrypt": [(b"libgcrypt", rb"libgcrypt[-\w.]*")],
+    "libsodium": [(b"libsodium", rb"libsodium[-\w.]*"), (b"sodium_init", rb"sodium_init")],
+    "Bouncy Castle": [(b"bouncycastle", rb"org/bouncycastle"), (b"BouncyCastle", rb"Org\.BouncyCastle")],
+    "liboqs": [(b"liboqs", rb"liboqs[-\w.]*"), (b"OQS_init", rb"OQS_init")],
+}
