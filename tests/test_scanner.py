@@ -49,6 +49,18 @@ class TestDetection(ScanCase):
             self.assertFound(r, alg, "high")
         self.assertEqual(r.worst_risk(), sig.QUANTUM_VULNERABLE)
 
+    def test_des_tables_in_every_layout(self):
+        # mbed TLS on big-endian MIPS stores D3DES tables big-endian; pppd copies OpenSSL's DES_SPtrans
+        layouts = [(c.des_sp_d3des(), "big", "D3DES"), (c.des_sp_ssleay(), "little", "SSLeay"),
+                   (c.des_sp(), "little", "DES SP tables")]
+        for tables, order, label in layouts:
+            with self.subTest(label=label, order=order):
+                blob = _noise(3000, 21) + b"".join(c.words_be(t, 4) if order == "big" else c.words_le(t, 4)
+                                                   for t in tables) + _noise(3000, 22)
+                r = self.scan(blob)
+                self.assertFound(r, "DES/3DES", "high")
+                self.assertTrue(any(label in e.label for e in r.findings["DES/3DES"].evidence))
+
     def test_scattered_immediates(self):
         # Unrolled code: constants appear individually, interleaved with instructions.
         parts = []
@@ -108,6 +120,19 @@ class TestDetection(ScanCase):
     def test_library_names_in_text_files_are_not_uses(self):
         package_list = b"/usr/lib/libmbedtls.so.14\n/usr/lib/libmbedcrypto.so.7\n/usr/sbin/px5g\n" * 20
         self.assertEqual(self.scan(package_list).libraries, {})
+
+    def test_kernel_crypto_driver_names(self):
+        # what a kernel module such as sha1_generic.ko or sha3_generic.ko registers with the crypto API
+        r = self.scan(_noise(500, 17) + b"alias=crypto-sha1-generic\0sha3-256-generic\0des3_ede-generic\0"
+                      + _noise(500, 18))
+        for alg in ("SHA-1", "SHA-3/Keccak", "DES/3DES"):
+            self.assertFound(r, alg, "high")
+        self.assertNotIn("SHA-256", r.findings)  # "sha3-256-generic" is not "sha256-generic"
+        # a hardware engine driver registering IPsec algorithm templates
+        r = self.scan(_noise(500, 19) + b"authenc(hmac(md5-eip93),cbc(des3_ede-eip93))\0rfc3686(ctr(aes))\0"
+                      + _noise(500, 20))
+        for alg in ("MD5", "DES/3DES", "AES"):
+            self.assertFound(r, alg)
 
     def test_ssh_key_exchange_names(self):
         r = self.scan(_noise(500, 15) + b"curve25519-sha256\0diffie-hellman-group14-sha256\0" + _noise(500, 16))

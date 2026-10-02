@@ -1,5 +1,6 @@
 """Pin derived constants to values published in the standards."""
 
+import hashlib
 import unittest
 
 from pqscan import constants as c
@@ -28,6 +29,47 @@ def _ec_mul(k, point, a, p):
         point = add(point, point)
         k >>= 1
     return result
+
+
+# FIPS 46-3 tables that only the known-answer test needs (bits numbered from 1 = most significant)
+DES_IP = (58, 50, 42, 34, 26, 18, 10, 2, 60, 52, 44, 36, 28, 20, 12, 4, 62, 54, 46, 38, 30, 22, 14, 6,
+          64, 56, 48, 40, 32, 24, 16, 8, 57, 49, 41, 33, 25, 17, 9, 1, 59, 51, 43, 35, 27, 19, 11, 3,
+          61, 53, 45, 37, 29, 21, 13, 5, 63, 55, 47, 39, 31, 23, 15, 7)
+DES_FP = tuple(DES_IP.index(i) + 1 for i in range(1, 65))
+DES_E = (32, 1, 2, 3, 4, 5, 4, 5, 6, 7, 8, 9, 8, 9, 10, 11, 12, 13, 12, 13, 14, 15, 16, 17,
+         16, 17, 18, 19, 20, 21, 20, 21, 22, 23, 24, 25, 24, 25, 26, 27, 28, 29, 28, 29, 30, 31, 32, 1)
+DES_PC1 = (57, 49, 41, 33, 25, 17, 9, 1, 58, 50, 42, 34, 26, 18, 10, 2, 59, 51, 43, 35, 27, 19, 11, 3, 60, 52, 44, 36,
+           63, 55, 47, 39, 31, 23, 15, 7, 62, 54, 46, 38, 30, 22, 14, 6, 61, 53, 45, 37, 29, 21, 13, 5, 28, 20, 12, 4)
+DES_PC2 = (14, 17, 11, 24, 1, 5, 3, 28, 15, 6, 21, 10, 23, 19, 12, 4, 26, 8, 16, 7, 27, 20, 13, 2,
+           41, 52, 31, 37, 47, 55, 30, 40, 51, 45, 33, 48, 44, 49, 39, 56, 34, 53, 46, 42, 50, 36, 29, 32)
+DES_SHIFTS = (1, 1, 2, 2, 2, 2, 2, 2, 1, 2, 2, 2, 2, 2, 2, 1)
+
+
+def _permute(value, table, width):
+    out = 0
+    for src in table:
+        out = (out << 1) | (value >> (width - src) & 1)
+    return out
+
+
+def _des_encrypt(key, block):
+    """Textbook DES with the scanner's S-boxes and P: a wrong entry breaks the known answers."""
+    k = _permute(key, DES_PC1, 64)
+    left, right = k >> 28, k & 0xFFFFFFF
+    subkeys = []
+    for s in DES_SHIFTS:
+        left = ((left << s) | (left >> (28 - s))) & 0xFFFFFFF
+        right = ((right << s) | (right >> (28 - s))) & 0xFFFFFFF
+        subkeys.append(_permute((left << 28) | right, DES_PC2, 56))
+    b = _permute(block, DES_IP, 64)
+    l, r = b >> 32, b & 0xFFFFFFFF
+    for subkey in subkeys:
+        x = _permute(r, DES_E, 32) ^ subkey
+        f = 0
+        for box in range(8):
+            f = (f << 4) | c.des_sbox(box, (x >> (42 - 6 * box)) & 0x3F)
+        l, r = r, l ^ _permute(f, c.DES_P, 32)
+    return _permute((r << 32) | l, DES_FP, 64)
 
 
 class TestConstants(unittest.TestCase):
@@ -67,6 +109,22 @@ class TestConstants(unittest.TestCase):
     def test_ed25519(self):
         self.assertEqual(c.ED25519_D,
                          37095705934669439343138083508754565189542113879843219016388785533085940283555)
+
+    def test_des(self):
+        # known answers: J. Orlin Grabbe's worked example and the FIPS 81 "Now is t" block
+        self.assertEqual(_des_encrypt(0x133457799BBCDFF1, 0x0123456789ABCDEF), 0x85E813540F0AB405)
+        self.assertEqual(_des_encrypt(0x0123456789ABCDEF, int.from_bytes(b"Now is t", "big")), 0x3FA40E8A984D4815)
+        # the known answers touch only some S-box entries: every row must also be a permutation of 0..15
+        for box in c.DES_SBOX:
+            for row in range(4):
+                self.assertEqual(sorted(box[16 * row:16 * row + 16]), list(range(16)))
+        # all 512 words of the layouts real code ships, against the tables published in mbed TLS 3.6.0
+        # (SB1..SB8, library/des.c) and OpenSSL 3.0.0 (DES_SPtrans, crypto/des/spr.h): SHA-256 of the words big-endian
+        def digest(tables):
+            return hashlib.sha256(b"".join(c.words_be(t, 4) for t in tables)).hexdigest()
+        self.assertEqual(digest(c.des_sp_d3des()), "24bd555e36bb703b89567a2928e899e338cc32dffa5dbb37d5b848be663633a6")
+        self.assertEqual(digest(c.des_sp_ssleay()), "69b0bd90b1b0bcfdb9450dae0c58dd831ac7ce5e4e8c2932b90d2c8b0d99f7c7")
+        self.assertEqual(c.des_sp_ssleay()[1][:4], [0x40108010, 0x00000000, 0x00108000, 0x40100000])
 
     def test_der_oid(self):
         self.assertEqual(c.der_oid("1.2.840.113549.1.1.1").hex(), "06092a864886f70d010101")
