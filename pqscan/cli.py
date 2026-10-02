@@ -8,7 +8,7 @@ import sys
 import time
 from collections import Counter
 
-from . import __version__, cbom, diff
+from . import __version__, cbom, diff, policy
 from . import signatures as sig
 from .scanner import DEFAULT_MAX_DEPTH, iter_files, scan_path
 from .unpack import human_size
@@ -202,6 +202,18 @@ def print_diff(d, out):
         print(f"   still in use: {', '.join(r.vulnerable_remaining)}", file=out)
 
 
+def print_policy(rulebook, counts, out):
+    """The algorithms found, grouped by what the rulebook says about them."""
+    print(f"\n--- {rulebook.title}:", file=out)
+    groups = policy.summarise(rulebook, counts)
+    if not groups:
+        print("      (no algorithm the rulebook covers was found)", file=out)
+    for status, entries in groups:
+        print(f"   {status.upper()}", file=out)
+        for name, n, note in entries:
+            print(f"      {name:<32} {n:>4} item{'s' if n != 1 else ' '}  {note}".rstrip(), file=out)
+
+
 def _add_scan_options(parser):
     parser.add_argument("--min-confidence", choices=sig.CONFIDENCE_ORDER, default="medium",
                         help="hide findings below this confidence (default: medium)")
@@ -285,6 +297,9 @@ def main(argv=None):
     _add_scan_options(parser)
     parser.add_argument("--fail-on-vulnerable", action="store_true",
                         help="exit with code 2 if quantum-vulnerable crypto is found (for CI)")
+    parser.add_argument("--policy", choices=sorted(policy.POLICIES),
+                        help="also judge the algorithms found against a rulebook: 'acm' = the EU's ECCG Agreed "
+                             "Cryptographic Mechanisms v2.0 (EUCC certification, the CRA's state of the art)")
     parser.add_argument("--version", action="version", version=f"pqscan {__version__}")
     args = parser.parse_args(argv)
     out = sys.stdout
@@ -316,6 +331,8 @@ def main(argv=None):
           f"{len(signed_vulnerable)} are signed with a quantum-vulnerable signature", file=out)
     if algos:
         print("--- algorithms (items): " + ", ".join(f"{a} x{n}" for a, n in algos.most_common()), file=out)
+    if args.policy:
+        print_policy(policy.POLICIES[args.policy], algos, out)
 
     if args.cbom:
         with open(args.cbom, "w", encoding="utf-8") as fh:

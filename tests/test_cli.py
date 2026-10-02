@@ -44,6 +44,13 @@ class TestCli(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("no files to scan", err)
 
+    def test_policy_report(self):
+        code, out, _ = self.run_cli(self.crypto_file(), "--policy", "acm")
+        self.assertEqual(code, 0)
+        self.assertIn("EU ACM v2.0", out)
+        self.assertIn("DEPENDS ON KEY SIZE", out)  # the payload uses RSA
+        self.assertIn("RECOMMENDED", out)          # and AES
+
     def test_fail_on_vulnerable(self):
         self.assertEqual(self.run_cli(self.crypto_file())[0], 0)
         self.assertEqual(self.run_cli(self.crypto_file(), "--fail-on-vulnerable")[0], 2)

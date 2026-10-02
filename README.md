@@ -11,6 +11,7 @@ python -m pqscan firmware.bin --details          # also show evidence for every 
 python -m pqscan PATH --min-confidence low       # include weak signals (mentions in scripts)
 python -m pqscan PATH --no-unpack                # scan files as-is, without unpacking
 python -m pqscan PATH --fail-on-vulnerable       # exit code 2 if anything vulnerable is found (for CI)
+python -m pqscan PATH --policy acm               # also judge the algorithms against the EU ACM v2 catalogue
 ```
 
 Also available: `--max-depth N` (nesting depth, default 5), `--max-unpack MB` (unpack limit per input file, default 2048) and `--max-size MB` (skip input files larger than this, default 512).
@@ -104,6 +105,20 @@ The code comes from executable ELF sections or, for programs stripped with `sstr
 Initial hash values are shared between algorithms (SHA-256 and BLAKE2s, SHA-512 and BLAKE2b, SHA-1 and RIPEMD-160), so on their own they count as low confidence; round constants and ChaCha20's "expand 32-byte k" are decisive. SHA-512's 64-bit constants contain SHA-256's as their upper halves, so SHA-512 alone is never reported as SHA-256.
 
 On the OpenWrt samples (23.05 and 25.12, six CPUs), the same programs report the same algorithms on every CPU, and instruction decoding adds 57 findings in 30 files that the byte search alone misses: MD5 and SHA-1 in mbed TLS on every CPU; MD5 and SHA-1 in pppd and MD5 in libubox on AArch64, PowerPC and RISC-V; ChaCha20 in Dropbear on big-endian MIPS and PowerPC; SHA-1 and ChaCha20 in the Linux kernels.
+
+## EU compliance lens
+
+`--policy acm` adds a section that groups the algorithms found by the ECCG **Agreed Cryptographic Mechanisms** v2.0 (April 2025): the catalogue European cybersecurity certification (EUCC) accepts, and the reference for the Cyber Resilience Act's "state of the art" cryptography. Radio equipment already has to document "best practice cryptography" under EN 18031 (the RED delegated act, since August 2025).
+
+| Group | Examples |
+|---|---|
+| not agreed | MD5, SHA-1 (only HMAC-SHA-1 is legacy), single DES, Blowfish, RC4, ChaCha20, X25519, Ed25519, secp256k1, NTRU Prime |
+| legacy, expired | a legacy mechanism past its acceptance date |
+| depends on key size | RSA (recommended from 3000 bits; RSA-2048 was legacy until the end of 2025), finite-field DH (from 3072-bit groups) |
+| legacy | Triple-DES, until the end of 2027 |
+| recommended | AES, SHA-2, SHA-3, ECDSA/ECDH on NIST and Brainpool curves, ML-KEM and ML-DSA (in a hybrid), SLH-DSA, LMS/XMSS |
+
+On the OpenWrt 25.12.5 image for the TP-Link Archer C7, SSH (X25519, Ed25519, ChaCha20), package signing (Ed25519), MD5 and SHA-1 all fall into "not agreed".
 
 ## Risk categories
 
