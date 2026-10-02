@@ -126,6 +126,19 @@ class TestConstants(unittest.TestCase):
         self.assertEqual(digest(c.des_sp_ssleay()), "69b0bd90b1b0bcfdb9450dae0c58dd831ac7ce5e4e8c2932b90d2c8b0d99f7c7")
         self.assertEqual(c.des_sp_ssleay()[1][:4], [0x40108010, 0x00000000, 0x00108000, 0x40100000])
 
+    def test_ml_kem_ml_dsa(self):
+        # FIPS 203 Appendix A
+        self.assertEqual(c.mlkem_zetas()[:8], [1, 1729, 2580, 3289, 2642, 630, 1897, 848])
+        self.assertEqual(c.mlkem_gammas()[:6], [17, 3312, 2761, 568, 583, 2746])  # 17, -17, 2761, -2761, ...
+        # pq-crystals reference implementation (Montgomery form, centred)
+        kem_mont = c.centered(c.montgomery(c.mlkem_zetas(), c.MLKEM_Q, 16), c.MLKEM_Q)
+        self.assertEqual(kem_mont[:8], [-1044, -758, -359, -1517, 1493, 1422, 287, 202])
+        # FIPS 204 Appendix B; pq-crystals reference; BoringSSL / OpenSSL (Montgomery form, not centred)
+        self.assertEqual(c.mldsa_zetas()[1:6], [4808194, 3765607, 3761513, 5178923, 5496691])
+        dsa_mont = c.montgomery(c.mldsa_zetas(), c.MLDSA_Q, 32)
+        self.assertEqual(c.centered(dsa_mont, c.MLDSA_Q)[1:8], [25847, -2608894, -518909, 237124, -777960, -876248, 466468])
+        self.assertEqual(dsa_mont[:6], [4193792, 25847, 5771523, 7861508, 237124, 7602457])
+
     def test_der_oid(self):
         self.assertEqual(c.der_oid("1.2.840.113549.1.1.1").hex(), "06092a864886f70d010101")
         self.assertEqual(c.der_oid("1.3.101.112").hex(), "06032b6570")

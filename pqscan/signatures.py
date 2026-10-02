@@ -134,6 +134,15 @@ def _table(words, width, n=8):
     return (c.words_le(head, width), c.words_be(head, width))
 
 
+def _ntt(values, widths):
+    """Entries 1-16 of an NTT table (entry 0 is often a placeholder) at each element width, both byte orders."""
+    return tuple(p for width in widths for p in _table(values[1:17], width, 16))
+
+
+_MLKEM_MONT = c.montgomery(c.mlkem_zetas(), c.MLKEM_Q, 16)
+_MLDSA_MONT = c.montgomery(c.mldsa_zetas(), c.MLDSA_Q, 32)
+
+
 BYTE_PATTERNS = [
     BytePattern("AES", "AES S-box", (c.aes_sbox(),), "high"),
     BytePattern("AES", "AES inverse S-box", (c.aes_inv_sbox(),), "high"),
@@ -157,6 +166,17 @@ BYTE_PATTERNS = [
     BytePattern("DES/3DES", "DES permutation P",
                 (bytes(c.DES_P), bytes(p - 1 for p in c.DES_P), *_table(c.DES_P, 4, 16),
                  *_table([p - 1 for p in c.DES_P], 4, 16)), "high"),
+    # Post-quantum lattice schemes: their NTT tables give them away even in stripped, statically linked code.
+    # The FIPS tables as printed (BoringSSL, OpenSSL 3.5, Go), Montgomery form centred (pq-crystals reference,
+    # liboqs, PQClean) or not (OpenSSL's ML-DSA, Bouncy Castle).
+    BytePattern("ML-KEM (Kyber)", "ML-KEM NTT roots (FIPS 203 table)", _ntt(c.mlkem_zetas(), (2, 4)), "high"),
+    BytePattern("ML-KEM (Kyber)", "ML-KEM multiplication roots (FIPS 203 table)", _ntt(c.mlkem_gammas(), (2, 4)),
+                "high"),
+    BytePattern("ML-KEM (Kyber)", "ML-KEM NTT roots (Montgomery form)",
+                _ntt(c.centered(_MLKEM_MONT, c.MLKEM_Q), (2, 4)) + _ntt(_MLKEM_MONT, (2,)), "high"),
+    BytePattern("ML-DSA (Dilithium)", "ML-DSA NTT roots (FIPS 204 table)", _ntt(c.mldsa_zetas(), (4,)), "high"),
+    BytePattern("ML-DSA (Dilithium)", "ML-DSA NTT roots (Montgomery form)",
+                _ntt(c.centered(_MLDSA_MONT, c.MLDSA_Q), (4,)) + _ntt(_MLDSA_MONT, (4,)), "high"),
     BytePattern("Salsa20/ChaCha20", "sigma 'expand 32-byte k'", (b"expand 32-byte k",), "high"),
     BytePattern("Salsa20/ChaCha20 (128-bit key)", "tau 'expand 16-byte k'", (b"expand 16-byte k",), "high"),
 

@@ -106,8 +106,8 @@ def _find_all(data, needle, whole_word=False, char_width=1):
     return offsets, count
 
 
-_ELF_MACHINES = {3: "x86", 8: "MIPS", 20: "PowerPC", 21: "PowerPC64", 40: "ARM", 62: "x86-64",
-                 183: "AArch64", 243: "RISC-V"}
+_ELF_MACHINES = {2: "SPARC", 3: "x86", 8: "MIPS", 20: "PowerPC", 21: "PowerPC64", 22: "S/390", 40: "ARM",
+                 43: "SPARC V9", 62: "x86-64", 94: "Xtensa", 183: "AArch64", 243: "RISC-V", 258: "LoongArch"}
 _MAGICS = [
     (b"MZ", "PE"), (b"hsqs", "SquashFS"), (b"\x27\x05\x19\x56", "U-Boot image"),
     (b"\x1f\x8b", "gzip"), (b"\xfd7zXZ\x00", "xz"), (b"BZh", "bzip2"), (b"\x28\xb5\x2f\xfd", "zstd"),

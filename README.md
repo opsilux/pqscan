@@ -71,13 +71,14 @@ Safety: nothing is written to disk. A shared unpack budget protects against arch
 
 | Method | Examples |
 |---|---|
-| Crypto constants (computed from the specifications, not hard-coded) | AES S-boxes and T-tables, SHA-1/2/3, MD5, Blowfish, curve parameters for P-256/P-384/secp256k1/Curve25519 |
+| Crypto constants (computed from the specifications, not hard-coded) | AES S-boxes and T-tables, SHA-1/2/3, MD5, Blowfish, DES (S-boxes and SP tables in the standard, D3DES and SSLeay layouts that musl, mbed TLS, the Linux kernel, OpenSSL and pppd ship), curve parameters for P-256/P-384/secp256k1/Curve25519 |
 | Big numbers in every layout | big- and little-endian byte order, plus arrays of 32/64-bit limbs on big-endian CPUs (MIPS, PowerPC) as OpenSSL and mbed TLS store them |
 | Constants spread across code | unrolled SHA-256/SHA-512/MD5/SHA-1 loops |
 | Constants built by machine instructions | see below: MD5, SHA-1, SHA-256, SHA-512 and ChaCha20 constants rebuilt from instruction pairs on MIPS, PowerPC, RISC-V, ARM and AArch64 |
 | OIDs (DER) | rsaEncryption, id-ecPublicKey, prime256v1, Ed25519, ML-KEM, ML-DSA… |
 | API and protocol names | OpenSSL, mbed TLS, wolfSSL, libsodium, Go `crypto/*`, Java/.NET, SSH (including exact key-exchange names such as `diffie-hellman-group14-sha1`), the Linux kernel crypto API, Windows CNG (UTF-16) |
 | Post-quantum algorithms | ML-KEM, ML-DSA, SLH-DSA, Falcon, NTRU Prime (`sntrup761`), HQC/FrodoKEM/McEliece, LMS/XMSS |
+| Post-quantum algorithms by their constants | ML-KEM and ML-DSA NTT tables (FIPS 203, FIPS 204) as printed in the standards (OpenSSL 3.5, BoringSSL, Go) and in Montgomery form (pq-crystals reference, liboqs, PQClean): found even when names, symbols and OIDs are stripped, which is what proving a migration in a shipped binary needs |
 | Keys and certificates | only **complete** PEM blocks that decode; the algorithm is taken from the content. A lone `-----BEGIN ... KEY-----` header is usually a parser template, not a key. Also signify/usign keys (Ed25519) |
 | Libraries and versions | `OpenSSL 1.1.1n 15 Mar 2022`, `libmbedcrypto.so.16`, Dropbear |
 | File signatures | PE Authenticode is parsed separately: "what the file is signed with" ≠ "what the program uses" |
@@ -120,9 +121,10 @@ On the OpenWrt samples (23.05 and 25.12, six CPUs), the same programs report the
 | OpenWrt 23.05.5, TP-Link Archer C7 v2 (MIPS BE) | kernel 5.15.167 + SquashFS: 1,051 files, 22 MB, about 4.5 s. Ed25519 package-signing key, TLS on mbed TLS 2.28.9 (RSA/ECDSA/ECDH/DH), Dropbear (RSA/Ed25519/X25519, ChaCha20 and SHA-1 built by instructions), WPA3 in `wpad`, MD5/SHA-1 in busybox/libc/pppd/mbed TLS, SHA-1 and ChaCha20 in the kernel. **No** post-quantum algorithms |
 | OpenWrt 25.12.5, same router | kernel 6.12.94, mbed TLS 3.6.6, new apk package-signing key (**ECDSA P-256**). Dropbear gained the **post-quantum hybrid `sntrup761x25519-sha512`** and dropped SHA-1, but still offers classic `curve25519-sha256` |
 | OpenWrt 25.12.5, Xiaomi Mi Router 4A Gigabit (MIPS LE) | uncompressed uImage → LZMA loader → kernel, unpacked recursively |
-| OpenWrt 25.12.5 on four more CPUs: AArch64 and ARMv7 (armsr root filesystems and kernels), PowerPC (TP-Link TL-WDR4900 v1), RISC-V (Sipeed Lichee RV Dock SD-card image) | the same programs report the same algorithms on all six CPUs (the one exception, `/sbin/mtd`, is built with MD5 only for the MIPS targets); all nine samples (73 MB of images) in 39 s |
+| OpenWrt 25.12.5 on four more CPUs: AArch64 and ARMv7 (armsr root filesystems and kernels), PowerPC (TP-Link TL-WDR4900 v1), RISC-V (Sipeed Lichee RV Dock SD-card image) | the same programs report the same algorithms on all six CPUs (the one exception, `/sbin/mtd`, is built with MD5 only for the MIPS targets); all nine samples (73 MB of images) in 39 s. DES is found in musl libc, pppd and mbed TLS on every CPU, and the hardware crypto engines (EIP93, Talitos) show that they still offer DES, 3DES and MD5 |
+| OpenSSL 3.5.7 (Debian 13) for amd64, arm64, armhf, ppc64el, riscv64 and s390x (big-endian) | ML-KEM and ML-DSA recognised by their NTT tables on every CPU, not only by name |
 
-72 tests: constant values checked against the standards; every unpack format; a built-in SquashFS image generator for edge cases (fragments, sparse and incompressible blocks, metadata crossing block boundaries); archive bombs, damaged and garbage input; no false positives; version comparison; instruction decoding for every CPU on synthetic ELF files and raw images (the test assemblers are checked against the `capstone` disassembler when it is installed); real firmware images (when present in `samples/`).
+78 tests: constant values checked against the standards (DES with known-answer vectors and all 512 words of the tables published in mbed TLS and OpenSSL); every unpack format; a built-in SquashFS image generator for edge cases (fragments, sparse and incompressible blocks, metadata crossing block boundaries); archive bombs, damaged and garbage input; no false positives; version comparison; instruction decoding for every CPU on synthetic ELF files and raw images (the test assemblers are checked against the `capstone` disassembler when it is installed); real firmware images (when present in `samples/`).
 
 ### Firmware samples
 
@@ -146,7 +148,14 @@ curl -LO https://downloads.openwrt.org/releases/25.12.5/targets/mpc85xx/p1010/op
 curl -LO https://downloads.openwrt.org/releases/25.12.5/targets/d1/generic/openwrt-25.12.5-d1-generic-sipeed_lichee-rv-dock-squashfs-sdcard.img.gz
 ```
 
-## Known limitations (v0.4)
+OpenSSL 3.5 with ML-KEM and ML-DSA (Debian 13), for the post-quantum constants, in `samples/pqc`:
+
+```
+mkdir pqc && cd pqc
+for a in amd64 arm64 armhf ppc64el riscv64 s390x; do curl -LO https://deb.debian.org/debian/pool/main/o/openssl/libssl3t64_3.5.7-1~deb13u2_$a.deb; done
+```
+
+## Known limitations (v0.5)
 
 - **Constants built by instructions** are not rebuilt when the compiler moves the first half to another register before adding the second (PowerPC compilers sometimes park a partial sum in LR or CTR), for 64-bit constants assembled with shifts on MIPS64, PowerPC64 and RISC-V64 (their 32-bit halves are still found), in MIPS16/microMIPS code, or on other CPUs (Xtensa, ARC...). On x86 an immediate is stored whole, so only the byte search applies, and ChaCha20's constants as four separate immediates are not matched there yet.
 - **Not supported:** UBI/UBIFS, JFFS2, ext2/3/4, CramFS, FIT (device tree), SquashFS 3.x and vendor-modified SquashFS, disk images with partitions (GPT, FAT), and encrypted firmware. Encrypted images are only flagged. A raw kernel inside an unsupported partition is still decoded, but as part of the whole image.

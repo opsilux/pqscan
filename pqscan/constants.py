@@ -197,6 +197,40 @@ def des_sp_ssleay():
     return [[_rotl32(_reverse(table[_reverse(x, 6)], 32), 3) for x in range(64)] for table in des_sp()]
 
 
+# ---------------------------------------------------------------- ML-KEM / ML-DSA (FIPS 203 / FIPS 204)
+
+MLKEM_Q, MLKEM_ZETA = 3329, 17       # 17 is a primitive 256th root of unity mod 3329
+MLDSA_Q, MLDSA_ZETA = 8380417, 1753  # 1753 is a primitive 512th root of unity mod 8380417
+
+
+@lru_cache(None)
+def mlkem_zetas():
+    """FIPS 203 Appendix A: zeta^BitRev7(i) mod q, the roots the NTT steps through."""
+    return [pow(MLKEM_ZETA, _reverse(i, 7), MLKEM_Q) for i in range(128)]
+
+
+@lru_cache(None)
+def mlkem_gammas():
+    """FIPS 203 Appendix A: zeta^(2 BitRev7(i) + 1) mod q, the roots of the base-case multiplication."""
+    return [pow(MLKEM_ZETA, 2 * _reverse(i, 7) + 1, MLKEM_Q) for i in range(128)]
+
+
+@lru_cache(None)
+def mldsa_zetas():
+    """FIPS 204 Appendix B: zeta^BitRev8(k) mod q."""
+    return [pow(MLDSA_ZETA, _reverse(k, 8), MLDSA_Q) for k in range(256)]
+
+
+def montgomery(values, q, bits):
+    """Values times 2^bits mod q: how implementations with Montgomery multiplication store constants."""
+    return [v * (1 << bits) % q for v in values]
+
+
+def centered(values, q):
+    """Values moved into (-q/2, q/2], as reference implementations keep them in signed integers."""
+    return [v - q if v > q // 2 else v for v in values]
+
+
 # ---------------------------------------------------------------- Blowfish (hex digits of pi)
 
 BLOWFISH_P = [0x243F6A88, 0x85A308D3, 0x13198A2E, 0x03707344, 0xA4093822, 0x299F31D0]
@@ -225,11 +259,13 @@ ED25519_BY = (4 * pow(5, -1, CURVE25519_P)) % CURVE25519_P
 # ---------------------------------------------------------------- byte helpers
 
 def words_le(words, width):
-    return b"".join(w.to_bytes(width, "little") for w in words)
+    mask = (1 << 8 * width) - 1  # negative values as two's complement
+    return b"".join((w & mask).to_bytes(width, "little") for w in words)
 
 
 def words_be(words, width):
-    return b"".join(w.to_bytes(width, "big") for w in words)
+    mask = (1 << 8 * width) - 1
+    return b"".join((w & mask).to_bytes(width, "big") for w in words)
 
 
 def int_both(n, size):

@@ -61,6 +61,21 @@ class TestDetection(ScanCase):
                 self.assertFound(r, "DES/3DES", "high")
                 self.assertTrue(any(label in e.label for e in r.findings["DES/3DES"].evidence))
 
+    def test_post_quantum_by_constants(self):
+        # stripped code: no names, no OIDs, only the NTT tables
+        kem_mont = c.centered(c.montgomery(c.mlkem_zetas(), c.MLKEM_Q, 16), c.MLKEM_Q)
+        dsa_mont = c.montgomery(c.mldsa_zetas(), c.MLDSA_Q, 32)
+        layouts = {
+            "OpenSSL 3.5 on a big-endian CPU": c.words_be(c.mlkem_zetas(), 2) + c.words_be(dsa_mont, 4),
+            "pq-crystals reference": c.words_le(kem_mont, 2) + c.words_le(c.centered(dsa_mont, c.MLDSA_Q), 4),
+        }
+        for name, tables in layouts.items():
+            with self.subTest(layout=name):
+                r = self.scan(_noise(4000, 23) + tables + _noise(4000, 24))
+                self.assertFound(r, "ML-KEM (Kyber)", "high")
+                self.assertFound(r, "ML-DSA (Dilithium)", "high")
+                self.assertTrue(all(e.kind == "constant" for e in r.findings["ML-KEM (Kyber)"].evidence))
+
     def test_scattered_immediates(self):
         # Unrolled code: constants appear individually, interleaved with instructions.
         parts = []
@@ -140,6 +155,19 @@ class TestDetection(ScanCase):
         self.assertIn("diffie-hellman-group14-sha256", labels)
         self.assertNotIn("diffie-hellman-group14-sha1", labels)
         self.assertNotIn("diffie-hellman-group1-sha1", labels)
+
+
+PQC_SAMPLE = os.path.join(os.path.dirname(__file__), "..", "samples", "pqc", "libssl3t64_3.5.7-1~deb13u2_s390x.deb")
+
+
+@unittest.skipUnless(os.path.exists(PQC_SAMPLE), "OpenSSL 3.5 sample not downloaded (see README)")
+class TestRealPostQuantum(unittest.TestCase):
+    def test_openssl_3_5_big_endian(self):
+        # Debian 13's OpenSSL 3.5.7 for s390x: ML-KEM and ML-DSA recognised by their NTT tables, big-endian
+        libcrypto = next(r for r in scan_path(PQC_SAMPLE) if r.inner.endswith("libcrypto.so.3"))
+        for alg, label in (("ML-KEM (Kyber)", "ML-KEM NTT roots (FIPS 203 table)"),
+                           ("ML-DSA (Dilithium)", "ML-DSA NTT roots (Montgomery form)")):
+            self.assertIn(label, [e.label for e in libcrypto.findings[alg].evidence])
 
 
 class TestNoFalsePositives(ScanCase):
