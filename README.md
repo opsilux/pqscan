@@ -34,6 +34,7 @@ OpenWrt 23.05.5 → 25.12.5 on the TP-Link Archer C7 v2 (abridged):
 ```
   changed  /usr/sbin/dropbear
              + NTRU Prime (sntrup761)         quantum-resistant
+             - SHA-1                          classically-weak
              - DH: diffie-hellman-group14-sha1
   renamed  /usr/lib/libmbedcrypto.so.2.28.9 -> /usr/lib/libmbedcrypto.so.3.6.6
              + AES-128                        review
@@ -73,6 +74,7 @@ Safety: nothing is written to disk. A shared unpack budget protects against arch
 | Crypto constants (computed from the specifications, not hard-coded) | AES S-boxes and T-tables, SHA-1/2/3, MD5, Blowfish, curve parameters for P-256/P-384/secp256k1/Curve25519 |
 | Big numbers in every layout | big- and little-endian byte order, plus arrays of 32/64-bit limbs on big-endian CPUs (MIPS, PowerPC) as OpenSSL and mbed TLS store them |
 | Constants spread across code | unrolled SHA-256/SHA-512/MD5/SHA-1 loops |
+| Constants built by machine instructions | see below: MD5, SHA-1, SHA-256, SHA-512 and ChaCha20 constants rebuilt from instruction pairs on MIPS, PowerPC, RISC-V, ARM and AArch64 |
 | OIDs (DER) | rsaEncryption, id-ecPublicKey, prime256v1, Ed25519, ML-KEM, ML-DSA… |
 | API and protocol names | OpenSSL, mbed TLS, wolfSSL, libsodium, Go `crypto/*`, Java/.NET, SSH (including exact key-exchange names such as `diffie-hellman-group14-sha1`), the Linux kernel crypto API, Windows CNG (UTF-16) |
 | Post-quantum algorithms | ML-KEM, ML-DSA, SLH-DSA, Falcon, NTRU Prime (`sntrup761`), HQC/FrodoKEM/McEliece, LMS/XMSS |
@@ -81,6 +83,26 @@ Safety: nothing is written to disk. A shared unpack budget protects against arch
 | File signatures | PE Authenticode is parsed separately: "what the file is signed with" ≠ "what the program uses" |
 
 In text files (scripts, JS, configs), algorithm names count as low-confidence **mentions** and are hidden by default, and library names (for example in package lists) are ignored. Keys and certificates in text files are always reported.
+
+### Constants built by machine instructions
+
+A RISC instruction is 32 bits wide, so it cannot carry a 32-bit constant. The compiler builds the constant from parts, and it never appears in the file as four contiguous bytes. On big-endian MIPS, for example, Dropbear's ChaCha20 constant "expand 32-byte k" exists only as four pairs like `lui $v0, 0x6170` + `addiu $v0, $v0, 0x7865`, and a byte search finds no ChaCha20 at all.
+
+pqscan decodes these pairs and rebuilds the values:
+
+| CPU | Instructions |
+|---|---|
+| MIPS (big- and little-endian, 32/64-bit) | `lui` + `ori` / `addiu` / `daddiu` |
+| PowerPC | `lis` + `ori`, and `addis` + `addi` when the constant is added to a register (`x += 0x5a827999` in SHA-1) |
+| RISC-V | `lui` + `addi` / `addiw`, including compressed `c.lui` / `c.addi` |
+| ARM | `movw` + `movt` (A32 and Thumb-2), `add` / `sub` with rotated immediates for values near zero |
+| AArch64 | `movz` / `movn` + up to three `movk` (64-bit constants as two halves), `add` / `sub` with 12-bit immediates for values near zero |
+
+The code comes from executable ELF sections or, for programs stripped with `sstrip` (OpenWrt), executable segments. Raw kernels and bootloaders have no ELF header: their CPU is recognised from how often its return instruction (`jr $ra`, `blr`, `ret`, `bx lr`) occurs compared with chance. The two halves may sit hundreds of instructions apart after scheduling; they must meet in the same register.
+
+Initial hash values are shared between algorithms (SHA-256 and BLAKE2s, SHA-512 and BLAKE2b, SHA-1 and RIPEMD-160), so on their own they count as low confidence; round constants and ChaCha20's "expand 32-byte k" are decisive. SHA-512's 64-bit constants contain SHA-256's as their upper halves, so SHA-512 alone is never reported as SHA-256.
+
+On the OpenWrt samples (23.05 and 25.12, six CPUs), the same programs report the same algorithms on every CPU, and instruction decoding adds 57 findings in 30 files that the byte search alone misses: MD5 and SHA-1 in mbed TLS on every CPU; MD5 and SHA-1 in pppd and MD5 in libubox on AArch64, PowerPC and RISC-V; ChaCha20 in Dropbear on big-endian MIPS and PowerPC; SHA-1 and ChaCha20 in the Linux kernels.
 
 ## Risk categories
 
@@ -95,11 +117,12 @@ In text files (scripts, JS, configs), algorithm names count as low-confidence **
 |---|---|
 | OpenSSL 1.1.1n (`libcrypto-1_1.dll` from Python 3.10) | all expected algorithms, 0.4 s |
 | 40 DLLs from Python | crypto reported only where it exists; the RSA file signature is identified on the rest |
-| OpenWrt 23.05.5, TP-Link Archer C7 v2 (MIPS BE) | kernel 5.15.167 + SquashFS: 1,051 files, 22 MB, 3.6 s. Ed25519 package-signing key, TLS on mbed TLS 2.28.9 (RSA/ECDSA/ECDH/DH), Dropbear (RSA/Ed25519/X25519), WPA3 in `wpad`, MD5/SHA-1 in busybox/libc/pppd. **No** post-quantum algorithms |
-| OpenWrt 25.12.5, same router | kernel 6.12.94, mbed TLS 3.6.6, new apk package-signing key (**ECDSA P-256**). Dropbear gained the **post-quantum hybrid `sntrup761x25519-sha512`**, but still offers classic `curve25519-sha256` |
+| OpenWrt 23.05.5, TP-Link Archer C7 v2 (MIPS BE) | kernel 5.15.167 + SquashFS: 1,051 files, 22 MB, about 4.5 s. Ed25519 package-signing key, TLS on mbed TLS 2.28.9 (RSA/ECDSA/ECDH/DH), Dropbear (RSA/Ed25519/X25519, ChaCha20 and SHA-1 built by instructions), WPA3 in `wpad`, MD5/SHA-1 in busybox/libc/pppd/mbed TLS, SHA-1 and ChaCha20 in the kernel. **No** post-quantum algorithms |
+| OpenWrt 25.12.5, same router | kernel 6.12.94, mbed TLS 3.6.6, new apk package-signing key (**ECDSA P-256**). Dropbear gained the **post-quantum hybrid `sntrup761x25519-sha512`** and dropped SHA-1, but still offers classic `curve25519-sha256` |
 | OpenWrt 25.12.5, Xiaomi Mi Router 4A Gigabit (MIPS LE) | uncompressed uImage → LZMA loader → kernel, unpacked recursively |
+| OpenWrt 25.12.5 on four more CPUs: AArch64 and ARMv7 (armsr root filesystems and kernels), PowerPC (TP-Link TL-WDR4900 v1), RISC-V (Sipeed Lichee RV Dock SD-card image) | the same programs report the same algorithms on all six CPUs (the one exception, `/sbin/mtd`, is built with MD5 only for the MIPS targets); all nine samples (73 MB of images) in 39 s |
 
-59 tests: constant values checked against the standards; every unpack format; a built-in SquashFS image generator for edge cases (fragments, sparse and incompressible blocks, metadata crossing block boundaries); archive bombs, damaged and garbage input; no false positives; version comparison; real firmware images (when present in `samples/`).
+72 tests: constant values checked against the standards; every unpack format; a built-in SquashFS image generator for edge cases (fragments, sparse and incompressible blocks, metadata crossing block boundaries); archive bombs, damaged and garbage input; no false positives; version comparison; instruction decoding for every CPU on synthetic ELF files and raw images (the test assemblers are checked against the `capstone` disassembler when it is installed); real firmware images (when present in `samples/`).
 
 ### Firmware samples
 
@@ -112,10 +135,21 @@ curl -LO https://downloads.openwrt.org/releases/25.12.5/targets/ath79/generic/op
 curl -LO https://downloads.openwrt.org/releases/25.12.5/targets/ramips/mt7621/openwrt-25.12.5-ramips-mt7621-xiaomi_mi-router-4a-gigabit-squashfs-sysupgrade.bin
 ```
 
-## Known limitations (v0.3)
+Other CPUs (for the instruction decoders):
 
-- **Constants in MIPS/ARM64/RISC-V code.** These CPUs load a 32-bit value with two 16-bit instructions (`lui`/`ori`, `movz`/`movk`), so unrolled SHA, ChaCha and similar implementations do not appear as contiguous bytes. Tables in data sections are found. Next step: match instruction pairs, i.e. real reverse engineering.
-- **Not supported:** UBI/UBIFS, JFFS2, ext2/3/4, CramFS, FIT (device tree), SquashFS 3.x and vendor-modified SquashFS, and encrypted firmware. Encrypted images are only flagged.
+```
+curl -LO https://downloads.openwrt.org/releases/25.12.5/targets/armsr/armv8/openwrt-25.12.5-armsr-armv8-rootfs.tar.gz
+curl -LO https://downloads.openwrt.org/releases/25.12.5/targets/armsr/armv8/openwrt-25.12.5-armsr-armv8-generic-kernel.bin
+curl -LO https://downloads.openwrt.org/releases/25.12.5/targets/armsr/armv7/openwrt-25.12.5-armsr-armv7-rootfs.tar.gz
+curl -LO https://downloads.openwrt.org/releases/25.12.5/targets/armsr/armv7/openwrt-25.12.5-armsr-armv7-generic-kernel.bin
+curl -LO https://downloads.openwrt.org/releases/25.12.5/targets/mpc85xx/p1010/openwrt-25.12.5-mpc85xx-p1010-tplink_tl-wdr4900-v1-squashfs-sysupgrade.bin
+curl -LO https://downloads.openwrt.org/releases/25.12.5/targets/d1/generic/openwrt-25.12.5-d1-generic-sipeed_lichee-rv-dock-squashfs-sdcard.img.gz
+```
+
+## Known limitations (v0.4)
+
+- **Constants built by instructions** are not rebuilt when the compiler moves the first half to another register before adding the second (PowerPC compilers sometimes park a partial sum in LR or CTR), for 64-bit constants assembled with shifts on MIPS64, PowerPC64 and RISC-V64 (their 32-bit halves are still found), in MIPS16/microMIPS code, or on other CPUs (Xtensa, ARC...). On x86 an immediate is stored whole, so only the byte search applies, and ChaCha20's constants as four separate immediates are not matched there yet.
+- **Not supported:** UBI/UBIFS, JFFS2, ext2/3/4, CramFS, FIT (device tree), SquashFS 3.x and vendor-modified SquashFS, disk images with partitions (GPT, FAT), and encrypted firmware. Encrypted images are only flagged. A raw kernel inside an unsupported partition is still decoded, but as part of the whole image.
 - AES key size cannot be determined from AES constants.
 - Throughput is about 6 MB/s of unpacked data (pure Python, hundreds of `find` passes). A product needs single-pass matching (Aho-Corasick / Hyperscan / Rust).
 - Signatures are parsed only for PE (Authenticode). Mach-O and ELF signatures, and signatures of firmware images themselves, are not yet supported.

@@ -7,7 +7,9 @@ import os
 import re
 from collections import Counter
 from dataclasses import dataclass, field
+from functools import lru_cache
 
+from . import isa
 from . import signatures as sig
 from .unpack import Budget, BudgetExceeded, find_regions, firmware_metadata
 
@@ -219,9 +221,26 @@ def is_text(data, sample=8192):
     return len(head.translate(None, _TEXT_BYTES)) <= 0.05 * len(head)
 
 
+# 64-bit constants whose upper halves are other algorithms' 32-bit constants: SHA-512's round
+# constants begin with SHA-256's, so a SHA-512 table alone must not count as SHA-256.
+_WIDE_WORDS = frozenset(w.to_bytes(8, order) for cs in sig.CONSTANT_SETS if cs.width == 8
+                        for w in cs.words for order in ("little", "big"))
+_MAX_TRIES = 16
+
+
 def _word_offset(data, word, width):
-    i = data.find(word.to_bytes(width, "little"))
-    return i if i >= 0 else data.find(word.to_bytes(width, "big"))
+    """First offset of `word` in either byte order that is not the upper half of a known 64-bit constant."""
+    for order in ("little", "big"):
+        needle = word.to_bytes(width, order)
+        i = data.find(needle)
+        for _ in range(_MAX_TRIES):
+            if i < 0:
+                break
+            wide = i - 4 if order == "little" else i  # where the 64-bit word would start
+            if width != 4 or wide < 0 or bytes(data[wide:wide + 8]) not in _WIDE_WORDS:
+                return i
+            i = data.find(needle, i + 1)
+    return -1
 
 
 CONSTANT_PROBES = 8
@@ -295,6 +314,41 @@ def _gaps(size, covered):
         yield pos, size
 
 
+@lru_cache(None)
+def _code_targets():
+    return isa.Targets.of(w for cs in sig.CODE_CONSTANT_SETS for w in cs.words)
+
+
+def scan_code(data, result, covered=()):
+    """Constants that the machine code builds with instruction pairs instead of storing them (isa.py).
+
+    Only executable bytes outside the covered ranges are decoded: unpacked members are scanned on their own.
+    """
+    code = isa.find_code(data)
+    if code is None:
+        return
+    if code.guessed and result.file_type == "data":
+        result.file_type = f"raw {code.description} code"
+    gaps = list(_gaps(len(data), covered))
+    ranges = [(max(s, gs), min(e, ge)) for s, e in code.ranges for gs, ge in gaps if max(s, gs) < min(e, ge)]
+    found = {}  # value -> offsets of the instructions that build it
+    work = isa.Work()
+    for offset, value in isa.constants(data, code, ranges, _code_targets(), work):
+        found.setdefault(value, []).append(offset)
+    if work.exhausted:
+        result.notes.append(f"{result.display}: machine-code decoding stopped early (too many candidate "
+                            "instructions); constants built by instructions may be missing")
+    claimed = Counter()
+    for cs in sig.CODE_CONSTANT_SETS:
+        hits = [w for w in cs.words if len(found.get(w, ())) > claimed[w]]
+        if len(hits) < cs.min_hits:
+            continue
+        offsets = sorted(found[w][claimed[w]] for w in hits)[:MAX_OFFSETS]
+        label = f"{cs.label} built by {code.arch} instructions ({len(hits)}/{len(cs.words)})"
+        result.add(cs.algorithm, Evidence(label, cs.kind, cs.confidence, offsets, len(hits)))
+        claimed.update(hits)
+
+
 def _entropy(data, sample=4 * 1024 * 1024):
     chunk = data[:sample]
     n = len(chunk)
@@ -352,6 +406,8 @@ def _scan_blob(result, data, ctx):
             if entropy > 7.9:
                 result.notes.append(f"entropy {entropy:.2f} bits/byte and no known container format: "
                                     "likely encrypted, or compressed with an unsupported method")
+    if not text:
+        scan_code(data, result, covered)
 
     for region in regions:
         count = 0

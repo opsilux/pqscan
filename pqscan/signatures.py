@@ -190,6 +190,33 @@ CONSTANT_SETS = [
 ]
 
 
+def _halves(words):
+    """64-bit constants as the two 32-bit values that 32-bit code builds them from, upper half first."""
+    return tuple(half for w in words for half in (w >> 32, w & 0xFFFFFFFF))
+
+
+def _ascii_words(text):
+    return tuple(int.from_bytes(text[i:i + 4], "little") for i in range(0, len(text), 4))
+
+
+# Constants that machine code builds with instruction pairs (MIPS lui/ori, ARM movw/movt, ...: see isa.py).
+# Order matters: a set that matches claims one occurrence of each value it used, so SHA-512, whose upper
+# halves are the SHA-256 constants, is decided first; min_hits then needs some of SHA-512's lower halves.
+# Initial values are shared with other hashes (BLAKE2s/BLAKE2b IVs, RIPEMD-160), hence low confidence.
+CODE_CONSTANT_SETS = [
+    ConstantSet("SHA-512", "SHA-512 round constants", _halves(c.sha512_k()), 4, 80, "high"),
+    ConstantSet("SHA-512", "SHA-512/BLAKE2b initial values", _halves(c.sha512_h()), 4, 12, "low"),
+    ConstantSet("SHA-256", "SHA-256 round constants", tuple(c.sha256_k()), 4, 16, "high"),
+    ConstantSet("SHA-256", "SHA-256/BLAKE2s initial values", tuple(c.sha256_h()), 4, 8, "low"),
+    ConstantSet("SHA-1", "SHA-1 round constants", tuple(c.SHA1_K), 4, 4, "medium"),
+    ConstantSet("SHA-1", "SHA-1/RIPEMD-160 initial values", tuple(c.SHA1_H), 4, 5, "low"),
+    ConstantSet("MD5", "MD5 sine constants", tuple(c.md5_t()), 4, 16, "high"),
+    ConstantSet("Salsa20/ChaCha20", "sigma 'expand 32-byte k'", _ascii_words(b"expand 32-byte k"), 4, 4, "high"),
+    ConstantSet("Salsa20/ChaCha20 (128-bit key)", "tau 'expand 16-byte k'", _ascii_words(b"expand 16-byte k"), 4, 4,
+                "high"),
+]
+
+
 def _tokens(algorithm, confidence, *tokens, **kw):
     return [StringToken(algorithm, t, confidence, **kw) for t in tokens]
 

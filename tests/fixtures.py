@@ -1,4 +1,4 @@
-"""Builders for synthetic test inputs: noise, SquashFS images, cpio archives, U-Boot images."""
+"""Builders for synthetic test inputs: noise, SquashFS images, cpio archives, U-Boot images, ELF files."""
 
 import lzma
 import random
@@ -45,6 +45,62 @@ def make_uimage(payload, name="Linux-test", compression=3):
                                    zlib.crc32(payload), 5, 5, 2, compression, name.encode()))
     struct.pack_into(">I", header, 4, zlib.crc32(bytes(header)))
     return bytes(header) + payload
+
+
+# ---------------------------------------------------------------- ELF
+
+def make_elf(code, machine, order="little", bits=32, sections=False, data=b"", flags=0):
+    """Minimal ELF around `code`.
+
+    By default it looks like `sstrip` output (OpenWrt programs): program headers only, one executable
+    PT_LOAD segment from the start of the file, and `data` in a second, non-executable segment. With
+    sections=True it is a relocatable object (like a kernel module): no program headers, `code` in an
+    SHF_EXECINSTR section and `data` in a writable one.
+    """
+    o = "<" if order == "little" else ">"
+    wide = bits == 64
+    ident = b"\x7fELF" + bytes([2 if wide else 1, 1 if order == "little" else 2, 1]) + bytes(9)
+    ehsize, phentsize, shentsize = (64, 56, 64) if wide else (52, 32, 40)
+
+    def header(e_type, phoff, phnum, shoff, shnum):
+        fmt = o + ("HHIQQQIHHHHHH" if wide else "HHIIIIIHHHHHH")
+        return ident + struct.pack(fmt, e_type, machine, 1, 0, phoff, shoff, flags, ehsize,
+                                   phentsize if phnum else 0, phnum, shentsize if shnum else 0, shnum, 0)
+
+    def align(blob, n=16):
+        return blob + bytes(-len(blob) % n)
+
+    if not sections:
+        phnum = 2 if data else 1
+        code_off = -(ehsize + phnum * phentsize) // 16 * -16
+        data_off = -(code_off + len(code)) // 16 * -16
+
+        def phdr(offset, size, p_flags):
+            if wide:
+                return struct.pack(o + "IIQQQQQQ", 1, p_flags, offset, offset, offset, size, size, 16)
+            return struct.pack(o + "IIIIIIII", 1, offset, offset, offset, size, size, p_flags, 16)
+
+        out = header(2, ehsize, phnum, 0, 0) + phdr(0, code_off + len(code), 5)  # PF_R | PF_X
+        if data:
+            out += phdr(data_off, len(data), 6)                                   # PF_R | PF_W
+        out = align(out) + code
+        return align(out) + data if data else out
+
+    code_off = -ehsize // 16 * -16
+    data_off = -(code_off + len(code)) // 16 * -16
+    shoff = -(data_off + len(data)) // 16 * -16
+
+    def shdr(kind, sh_flags, offset, size):
+        if wide:
+            return struct.pack(o + "IIQQQQIIQQ", 0, kind, sh_flags, 0, offset, size, 0, 0, 16, 0)
+        return struct.pack(o + "IIIIIIIIII", 0, kind, sh_flags, 0, offset, size, 0, 0, 16, 0)
+
+    shdrs = shdr(0, 0, 0, 0) + shdr(1, 0x6, code_off, len(code))  # SHT_PROGBITS, SHF_ALLOC | SHF_EXECINSTR
+    if data:
+        shdrs += shdr(1, 0x3, data_off, len(data))                # SHF_WRITE | SHF_ALLOC
+    out = align(header(1, 0, 0, shoff, 3 if data else 2)) + code
+    out = align(align(out) + data) + shdrs
+    return out
 
 
 # ---------------------------------------------------------------- SquashFS 4.0 writer
