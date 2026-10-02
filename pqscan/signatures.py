@@ -64,6 +64,12 @@ ALGORITHMS = {a.name: a for a in [
     _A("HQC / FrodoKEM / McEliece", "kem", QUANTUM_RESISTANT, note="Post-quantum KEM (alternative candidates)"),
     _A("LMS / XMSS", "signature", QUANTUM_RESISTANT,
        note="Stateful hash-based signature (NIST SP 800-208); CNSA 2.0 choice for firmware signing"),
+    _A("GOST R 34.10 (ECC)", "signature", QUANTUM_VULNERABLE, 0,
+       note="Russian elliptic-curve signature (GOST R 34.10-2012/2001): no quantum resistance"),
+    _A("Kuznyechik/Streebog (GOST)", "other", QUANTUM_RESISTANT,
+       note="GOST R 34.12-2015 block cipher and GOST R 34.11-2012 hash, which share the S-box pi"),
+    _A("Magma (GOST 28147-89)", "block-cipher", CLASSICALLY_WEAK,
+       note="64-bit block (Sweet32), like 3DES and Blowfish"),
     _A("Embedded private key", "other", QUANTUM_VULNERABLE, asset_type="related-crypto-material",
        note="Private key shipped inside the binary: a security issue on its own"),
     _A("Embedded public key", "other", INFO, asset_type="related-crypto-material"),
@@ -134,6 +140,11 @@ def _table(words, width, n=8):
     return (c.words_le(head, width), c.words_be(head, width))
 
 
+def _number(n, size):
+    """A big number in every binary layout (constants.int_all) and as hexadecimal text."""
+    return tuple(c.int_all(n, size) + c.int_hex(n, size))
+
+
 def _ntt(values, widths):
     """Entries 1-16 of an NTT table (entry 0 is often a placeholder) at each element width, both byte orders."""
     return tuple(p for width in widths for p in _table(values[1:17], width, 16))
@@ -174,23 +185,45 @@ BYTE_PATTERNS = [
                 "high"),
     BytePattern("ML-KEM (Kyber)", "ML-KEM NTT roots (Montgomery form)",
                 _ntt(c.centered(_MLKEM_MONT, c.MLKEM_Q), (2, 4)) + _ntt(_MLKEM_MONT, (2,)), "high"),
+    # GOST: the S-box pi (and its inverse for decryption), Kuznyechik's linear map, Magma's S-boxes in the order of
+    # the standard (pi0 first) and of OpenSSL's GOST engine (k8 = pi7 first), the CryptoPro-A curve
+    BytePattern("Kuznyechik/Streebog (GOST)", "GOST S-box pi",
+                (bytes(c.GOST_PI[:32]), bytes(sorted(range(256), key=c.GOST_PI.__getitem__)[:32])), "high"),
+    BytePattern("Kuznyechik/Streebog (GOST)", "Kuznyechik linear transformation",
+                (bytes(c.KUZNYECHIK_L), bytes(reversed(c.KUZNYECHIK_L))), "high"),
+    BytePattern("Magma (GOST 28147-89)", "Magma S-boxes (GOST R 34.12-2015)",
+                (bytes(v for box in c.MAGMA_SBOX for v in box)[:32],
+                 bytes(v for box in reversed(c.MAGMA_SBOX) for v in box)[:32]), "high"),
+    BytePattern("GOST R 34.10 (ECC)", "GOST R 34.10 CryptoPro-A group order", _number(c.GOST_CPA_Q, 32),
+                "high"),
+    BytePattern("GOST R 34.10 (ECC)", "GOST R 34.10 CryptoPro-A generator y", _number(c.GOST_CPA_GY, 32),
+                "high"),
+    BytePattern("GOST R 34.10 (ECC)", "OID GOST R 34.10-2012/2001 public key",
+                tuple(c.der_oid(o) for o in ("1.2.643.7.1.1.1.1", "1.2.643.7.1.1.1.2", "1.2.643.2.2.19")), "medium",
+                "oid"),
+    BytePattern("GOST R 34.10 (ECC)", "OID GOST R 34.10-2012 signature with Streebog",
+                tuple(c.der_oid(o) for o in ("1.2.643.7.1.1.3.2", "1.2.643.7.1.1.3.3")), "medium", "oid"),
+    BytePattern("Kuznyechik/Streebog (GOST)", "OID Streebog / Kuznyechik",
+                tuple(c.der_oid(o) for o in ("1.2.643.7.1.1.2.2", "1.2.643.7.1.1.2.3", "1.2.643.7.1.1.5.2")), "medium",
+                "oid"),
+    BytePattern("Magma (GOST 28147-89)", "OID Magma", (c.der_oid("1.2.643.7.1.1.5.1"),), "medium", "oid"),
     BytePattern("ML-DSA (Dilithium)", "ML-DSA NTT roots (FIPS 204 table)", _ntt(c.mldsa_zetas(), (4,)), "high"),
     BytePattern("ML-DSA (Dilithium)", "ML-DSA NTT roots (Montgomery form)",
                 _ntt(c.centered(_MLDSA_MONT, c.MLDSA_Q), (4,)) + _ntt(_MLDSA_MONT, (4,)), "high"),
     BytePattern("Salsa20/ChaCha20", "sigma 'expand 32-byte k'", (b"expand 32-byte k",), "high"),
     BytePattern("Salsa20/ChaCha20 (128-bit key)", "tau 'expand 16-byte k'", (b"expand 16-byte k",), "high"),
 
-    BytePattern("ECC P-256", "P-256 field prime", tuple(c.int_all(c.P256_P, 32)), "high"),
-    BytePattern("ECC P-256", "P-256 group order", tuple(c.int_all(c.P256_N, 32)), "high"),
-    BytePattern("ECC P-256", "P-256 generator x", tuple(c.int_all(c.P256_GX, 32)), "high"),
-    BytePattern("ECC P-256", "P-256 coefficient b", tuple(c.int_all(c.P256_B, 32)), "high"),
-    BytePattern("ECC P-384", "P-384 field prime", tuple(c.int_all(c.P384_P, 48)), "high"),
-    BytePattern("ECC secp256k1", "secp256k1 field prime", tuple(c.int_all(c.SECP256K1_P, 32)), "high"),
-    BytePattern("ECC secp256k1", "secp256k1 group order", tuple(c.int_all(c.SECP256K1_N, 32)), "high"),
-    BytePattern("ECC secp256k1", "secp256k1 generator x", tuple(c.int_all(c.SECP256K1_GX, 32)), "high"),
-    BytePattern("Curve25519", "Curve25519 field prime", tuple(c.int_all(c.CURVE25519_P, 32)), "high"),
-    BytePattern("Ed25519", "Ed25519 constant d", tuple(c.int_all(c.ED25519_D, 32)), "high"),
-    BytePattern("Ed25519", "Ed25519 base point y", tuple(c.int_all(c.ED25519_BY, 32)), "high"),
+    BytePattern("ECC P-256", "P-256 field prime", _number(c.P256_P, 32), "high"),
+    BytePattern("ECC P-256", "P-256 group order", _number(c.P256_N, 32), "high"),
+    BytePattern("ECC P-256", "P-256 generator x", _number(c.P256_GX, 32), "high"),
+    BytePattern("ECC P-256", "P-256 coefficient b", _number(c.P256_B, 32), "high"),
+    BytePattern("ECC P-384", "P-384 field prime", _number(c.P384_P, 48), "high"),
+    BytePattern("ECC secp256k1", "secp256k1 field prime", _number(c.SECP256K1_P, 32), "high"),
+    BytePattern("ECC secp256k1", "secp256k1 group order", _number(c.SECP256K1_N, 32), "high"),
+    BytePattern("ECC secp256k1", "secp256k1 generator x", _number(c.SECP256K1_GX, 32), "high"),
+    BytePattern("Curve25519", "Curve25519 field prime", _number(c.CURVE25519_P, 32), "high"),
+    BytePattern("Ed25519", "Ed25519 constant d", _number(c.ED25519_D, 32), "high"),
+    BytePattern("Ed25519", "Ed25519 base point y", _number(c.ED25519_BY, 32), "high"),
     # P-521's prime (2^521 - 1) is a run of 0xFF bytes, which matches erased flash: detect via OID only.
 
     BytePattern("RSA", "OID rsaEncryption", (c.der_oid("1.2.840.113549.1.1.1"),), "medium", "oid"),
@@ -326,6 +359,15 @@ STRING_TOKENS = [
     *_tokens("HQC / FrodoKEM / McEliece", "high", "HQC-128", "HQC-192", "HQC-256", "FrodoKEM", "frodokem",
              "mceliece348864", "mceliece460896", "mceliece6688128", "mceliece8192128"),
     *_tokens("LMS / XMSS", "high", "LMS_SHA256_M32", "XMSS_SHA2", "XMSSMT_SHA2", "xmss_sign", "lms_sign"),
+    # GOST: standard names and the algorithm names of OpenSSL's GOST engine
+    *_tokens("GOST R 34.10 (ECC)", "high", "GOST R 34.10-2012", "GOST R 34.10-2001", "gost2012_256", "gost2012_512",
+             "id-GostR3410-2001", "id-tc26-gost3410", "ecrdsa-generic"),
+    *_tokens("GOST R 34.10 (ECC)", "medium", "gost2001", whole_word=True),
+    *_tokens("Kuznyechik/Streebog (GOST)", "high", "kuznyechik", "grasshopper-", "md_gost12_", "GOST R 34.11-2012",
+             "streebog256-generic", "streebog512-generic"),
+    # the kernel's table of hash names (hash_info) lists streebog256 even when the hash is not built in
+    *_tokens("Kuznyechik/Streebog (GOST)", "low", "streebog"),
+    *_tokens("Magma (GOST 28147-89)", "high", "GOST 28147-89", "magma-ctr", "magma-cbc", "magma-ecb", "gost89-"),
     # Embedded keys and certificates are detected from complete PEM blocks (scanner.scan_pem):
     # a lone "-----BEGIN ... KEY-----" is usually just the header constant of a PEM parser.
     # signify / OpenWrt usign / minisign keys and signatures are always Ed25519

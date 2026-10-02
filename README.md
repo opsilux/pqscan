@@ -72,7 +72,7 @@ Safety: nothing is written to disk. A shared unpack budget protects against arch
 
 | Method | Examples |
 |---|---|
-| Crypto constants (computed from the specifications, not hard-coded) | AES S-boxes and T-tables, SHA-1/2/3, MD5, Blowfish, DES (S-boxes and SP tables in the standard, D3DES and SSLeay layouts that musl, mbed TLS, the Linux kernel, OpenSSL and pppd ship), curve parameters for P-256/P-384/secp256k1/Curve25519 |
+| Crypto constants (computed from the specifications, not hard-coded) | AES S-boxes and T-tables, SHA-1/2/3, MD5, Blowfish, DES (S-boxes and SP tables in the standard, D3DES and SSLeay layouts that musl, mbed TLS, the Linux kernel, OpenSSL and pppd ship), curve parameters for P-256/P-384/secp256k1/Curve25519 (also as the hex text Bouncy Castle and BN_hex2bn-style code keep), GOST: the Kuznyechik/Streebog S-box, Kuznyechik's linear map, Magma's S-boxes, the GOST R 34.10 CryptoPro-A curve |
 | Big numbers in every layout | big- and little-endian byte order, plus arrays of 32/64-bit limbs on big-endian CPUs (MIPS, PowerPC) as OpenSSL and mbed TLS store them |
 | Constants spread across code | unrolled SHA-256/SHA-512/MD5/SHA-1 loops |
 | Constants built by machine instructions | see below: MD5, SHA-1, SHA-256, SHA-512 and ChaCha20 constants rebuilt from instruction pairs on MIPS, PowerPC, RISC-V, ARM and AArch64 |
@@ -138,8 +138,9 @@ On the OpenWrt 25.12.5 image for the TP-Link Archer C7, SSH (X25519, Ed25519, Ch
 | OpenWrt 25.12.5, Xiaomi Mi Router 4A Gigabit (MIPS LE) | uncompressed uImage → LZMA loader → kernel, unpacked recursively |
 | OpenWrt 25.12.5 on four more CPUs: AArch64 and ARMv7 (armsr root filesystems and kernels), PowerPC (TP-Link TL-WDR4900 v1), RISC-V (Sipeed Lichee RV Dock SD-card image) | the same programs report the same algorithms on all six CPUs (the one exception, `/sbin/mtd`, is built with MD5 only for the MIPS targets); all nine samples (73 MB of images) in 39 s. DES is found in musl libc, pppd and mbed TLS on every CPU, and the hardware crypto engines (EIP93, Talitos) show that they still offer DES, 3DES and MD5 |
 | OpenSSL 3.5.7 (Debian 13) for amd64, arm64, armhf, ppc64el, riscv64 and s390x (big-endian) | ML-KEM and ML-DSA recognised by their NTT tables on every CPU, not only by name |
+| OpenSSL GOST engine 3.0.1 (Debian) for amd64, arm64 and s390x | Kuznyechik/Streebog, Magma and GOST R 34.10 recognised by their tables, curve parameters and names |
 
-78 tests: constant values checked against the standards (DES with known-answer vectors and all 512 words of the tables published in mbed TLS and OpenSSL); every unpack format; a built-in SquashFS image generator for edge cases (fragments, sparse and incompressible blocks, metadata crossing block boundaries); archive bombs, damaged and garbage input; no false positives; version comparison; instruction decoding for every CPU on synthetic ELF files and raw images (the test assemblers are checked against the `capstone` disassembler when it is installed); real firmware images (when present in `samples/`).
+87 tests: constant values checked against the standards (DES with known-answer vectors and all 512 words of the tables published in mbed TLS and OpenSSL; Kuznyechik and Magma with the RFC 7801, RFC 8891 and GOST R 34.13-2015 vectors); every unpack format; a built-in SquashFS image generator for edge cases (fragments, sparse and incompressible blocks, metadata crossing block boundaries); archive bombs, damaged and garbage input; no false positives; version comparison; instruction decoding for every CPU on synthetic ELF files and raw images (the test assemblers are checked against the `capstone` disassembler when it is installed); real firmware images (when present in `samples/`).
 
 ### Firmware samples
 
@@ -168,6 +169,7 @@ OpenSSL 3.5 with ML-KEM and ML-DSA (Debian 13), for the post-quantum constants, 
 ```
 mkdir pqc && cd pqc
 for a in amd64 arm64 armhf ppc64el riscv64 s390x; do curl -LO https://deb.debian.org/debian/pool/main/o/openssl/libssl3t64_3.5.7-1~deb13u2_$a.deb; done
+curl -LO https://deb.debian.org/debian/pool/main/libe/libengine-gost-openssl/libengine-gost-openssl_3.0.1-2_s390x.deb
 ```
 
 ## Known limitations (v0.5)

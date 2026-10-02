@@ -76,6 +76,19 @@ class TestDetection(ScanCase):
                 self.assertFound(r, "ML-DSA (Dilithium)", "high")
                 self.assertTrue(all(e.kind == "constant" for e in r.findings["ML-KEM (Kyber)"].evidence))
 
+    def test_gost(self):
+        # tables in binary form; curve parameters as the hex text OpenSSL's GOST engine parses at run time
+        r = self.scan(_noise(3000, 25) + bytes(c.GOST_PI) + _noise(500, 26) + bytes(c.KUZNYECHIK_L)
+                      + bytes(v for box in reversed(c.MAGMA_SBOX) for v in box)
+                      + f"{c.GOST_CPA_Q:064X}".encode() + b"\0" + _noise(3000, 27))
+        for alg in ("Kuznyechik/Streebog (GOST)", "Magma (GOST 28147-89)", "GOST R 34.10 (ECC)"):
+            self.assertFound(r, alg, "high")
+
+    def test_curve_parameters_as_hex_text(self):
+        # Bouncy Castle and BN_hex2bn-style code keep curve parameters as text
+        r = self.scan(_noise(1000, 28) + f"{c.P256_N:064X}".encode() + b"\0" + _noise(1000, 29))
+        self.assertFound(r, "ECC P-256", "high")
+
     def test_scattered_immediates(self):
         # Unrolled code: constants appear individually, interleaved with instructions.
         parts = []
@@ -158,6 +171,16 @@ class TestDetection(ScanCase):
 
 
 PQC_SAMPLE = os.path.join(os.path.dirname(__file__), "..", "samples", "pqc", "libssl3t64_3.5.7-1~deb13u2_s390x.deb")
+GOST_SAMPLE = os.path.join(os.path.dirname(__file__), "..", "samples", "pqc", "libengine-gost-openssl_3.0.1-2_s390x.deb")
+
+
+@unittest.skipUnless(os.path.exists(GOST_SAMPLE), "GOST engine sample not downloaded (see README)")
+class TestRealGost(unittest.TestCase):
+    def test_gost_engine_big_endian(self):
+        engine = next(r for r in scan_path(GOST_SAMPLE) if r.inner.endswith("/gost.so"))
+        for alg in ("Kuznyechik/Streebog (GOST)", "Magma (GOST 28147-89)", "GOST R 34.10 (ECC)"):
+            self.assertIn(alg, engine.findings)
+        self.assertIn("GOST S-box pi", [e.label for e in engine.findings["Kuznyechik/Streebog (GOST)"].evidence])
 
 
 @unittest.skipUnless(os.path.exists(PQC_SAMPLE), "OpenSSL 3.5 sample not downloaded (see README)")

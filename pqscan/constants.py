@@ -231,6 +231,37 @@ def centered(values, q):
     return [v - q if v > q // 2 else v for v in values]
 
 
+# ---------------------------------------------------------------- GOST (Russian national standards)
+
+# GOST R 34.12-2015 (RFC 7801): the S-box pi of the Kuznyechik cipher, which the Streebog hash
+# (GOST R 34.11-2012, RFC 6986) uses too, and the coefficients of Kuznyechik's linear transformation.
+# Like DES these are tables, not formulas; the tests check them with the standards' test vectors.
+GOST_PI = (
+    252, 238, 221, 17, 207, 110, 49, 22, 251, 196, 250, 218, 35, 197, 4, 77, 233, 119, 240, 219, 147, 46, 153, 186,
+    23, 54, 241, 187, 20, 205, 95, 193, 249, 24, 101, 90, 226, 92, 239, 33, 129, 28, 60, 66, 139, 1, 142, 79, 5, 132,
+    2, 174, 227, 106, 143, 160, 6, 11, 237, 152, 127, 212, 211, 31, 235, 52, 44, 81, 234, 200, 72, 171, 242, 42, 104,
+    162, 253, 58, 206, 204, 181, 112, 14, 86, 8, 12, 118, 18, 191, 114, 19, 71, 156, 183, 93, 135, 21, 161, 150, 41,
+    16, 123, 154, 199, 243, 145, 120, 111, 157, 158, 178, 177, 50, 117, 25, 61, 255, 53, 138, 126, 109, 84, 198, 128,
+    195, 189, 13, 87, 223, 245, 36, 169, 62, 168, 67, 201, 215, 121, 214, 246, 124, 34, 185, 3, 224, 15, 236, 222, 122,
+    148, 176, 188, 220, 232, 40, 80, 78, 51, 10, 74, 167, 151, 96, 115, 30, 0, 98, 68, 26, 184, 56, 130, 100, 159, 38,
+    65, 173, 69, 70, 146, 39, 94, 85, 47, 140, 163, 165, 125, 105, 213, 149, 59, 7, 88, 179, 64, 134, 172, 29, 247, 48,
+    55, 107, 228, 136, 217, 231, 137, 225, 27, 131, 73, 76, 63, 248, 254, 141, 83, 170, 144, 202, 216, 133, 97, 32,
+    113, 103, 164, 45, 43, 9, 91, 203, 155, 37, 208, 190, 229, 108, 82, 89, 166, 116, 210, 230, 244, 180, 192, 209,
+    102, 175, 194, 57, 75, 99, 182)
+KUZNYECHIK_L = (148, 32, 133, 16, 194, 192, 1, 251, 1, 192, 194, 16, 133, 32, 148, 1)
+# GOST R 34.12-2015 (RFC 8891): the S-boxes pi0..pi7 of the Magma cipher (id-tc26-gost-28147-param-Z)
+MAGMA_SBOX = (
+    (12, 4, 6, 2, 10, 5, 11, 9, 14, 8, 13, 7, 0, 3, 15, 1), (6, 8, 2, 3, 9, 10, 5, 12, 1, 14, 4, 7, 11, 13, 0, 15),
+    (11, 3, 5, 8, 2, 15, 10, 13, 14, 1, 7, 4, 12, 9, 6, 0), (12, 8, 2, 1, 13, 4, 15, 6, 7, 0, 10, 5, 3, 14, 9, 11),
+    (7, 15, 5, 10, 8, 1, 6, 13, 0, 9, 3, 14, 11, 4, 2, 12), (5, 13, 15, 6, 9, 2, 12, 10, 11, 7, 8, 1, 4, 3, 14, 0),
+    (8, 14, 2, 5, 6, 9, 1, 12, 15, 4, 11, 0, 13, 10, 3, 7), (1, 7, 14, 13, 0, 5, 8, 3, 4, 15, 10, 6, 9, 12, 11, 2))
+# GOST R 34.10 curve id-GostR3410-2001-CryptoPro-A-ParamSet (RFC 4357): y^2 = x^3 - 3x + 166 mod 2^256 - 617,
+# generator (1, y); also used with GOST R 34.10-2012
+GOST_CPA_P = 2 ** 256 - 617
+GOST_CPA_Q = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF6C611070995AD10045841B09B761B893
+GOST_CPA_GY = 0x8D91E471E0989CDA27DF505A453F2B7635294F2DDF23E3B122ACC99C9E9F1E14
+
+
 # ---------------------------------------------------------------- Blowfish (hex digits of pi)
 
 BLOWFISH_P = [0x243F6A88, 0x85A308D3, 0x13198A2E, 0x03707344, 0xA4093822, 0x299F31D0]
@@ -285,6 +316,13 @@ def int_all(n, size):
         limbs = [(n >> (8 * width * k)) & ((1 << (8 * width)) - 1) for k in range(size // width)]
         layouts.append(b"".join(limb.to_bytes(width, "big") for limb in limbs))
     return list(dict.fromkeys(layouts))
+
+
+def int_hex(n, size):
+    """The number as hexadecimal text, as libraries that parse curve parameters at run time keep it
+    (OpenSSL's GOST engine with BN_hex2bn, Bouncy Castle with BigInteger), in upper and lower case."""
+    text = f"{n:0{2 * size}X}"
+    return [text.encode(), text.lower().encode()]
 
 
 def der_oid(dotted):

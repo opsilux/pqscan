@@ -72,6 +72,63 @@ def _des_encrypt(key, block):
     return _permute((r << 32) | l, DES_FP, 64)
 
 
+def _gf_mul(a, b):
+    """Multiplication in GF(2^8) modulo x^8 + x^7 + x^6 + x + 1 (GOST R 34.12-2015)."""
+    r = 0
+    while b:
+        if b & 1:
+            r ^= a
+        a = ((a << 1) ^ (0x1C3 if a & 0x80 else 0)) & 0xFF
+        b >>= 1
+    return r
+
+
+def _kuznyechik_encrypt(key, block):
+    """Kuznyechik (RFC 7801) with the scanner's pi and linear coefficients."""
+    def lin(x):
+        for _ in range(16):
+            x = [_xor_all(_gf_mul(k, b) for k, b in zip(c.KUZNYECHIK_L, x))] + x[:15]
+        return x
+
+    def lsx(k, x):
+        return lin([c.GOST_PI[a ^ b] for a, b in zip(k, x)])
+
+    consts = [lin([0] * 15 + [i]) for i in range(1, 33)]
+    keys = [list(key[:16]), list(key[16:])]
+    for i in range(4):
+        a1, a0 = keys[-2], keys[-1]
+        for const in consts[8 * i:8 * i + 8]:
+            a1, a0 = [x ^ y for x, y in zip(lsx(const, a1), a0)], a1
+        keys += [a1, a0]
+    x = list(block)
+    for k in keys[:9]:
+        x = lsx(k, x)
+    return bytes(a ^ b for a, b in zip(x, keys[9]))
+
+
+def _xor_all(values):
+    out = 0
+    for v in values:
+        out ^= v
+    return out
+
+
+def _magma_encrypt(key, block):
+    """Magma (RFC 8891) with the scanner's S-boxes."""
+    k = [int.from_bytes(key[4 * i:4 * i + 4], "big") for i in range(8)]
+    order = k * 3 + k[::-1]
+
+    def g(word, subkey):
+        x = (word + subkey) & 0xFFFFFFFF
+        y = sum(c.MAGMA_SBOX[i][(x >> 4 * i) & 0xF] << 4 * i for i in range(8))
+        return ((y << 11) | (y >> 21)) & 0xFFFFFFFF
+
+    a1, a0 = int.from_bytes(block[:4], "big"), int.from_bytes(block[4:], "big")
+    for subkey in order[:31]:
+        a1, a0 = a0, g(a0, subkey) ^ a1
+    return ((g(a0, order[31]) ^ a1) << 32 | a0).to_bytes(8, "big")
+
+
 class TestConstants(unittest.TestCase):
     def test_aes(self):
         sbox = c.aes_sbox()
@@ -138,6 +195,26 @@ class TestConstants(unittest.TestCase):
         dsa_mont = c.montgomery(c.mldsa_zetas(), c.MLDSA_Q, 32)
         self.assertEqual(c.centered(dsa_mont, c.MLDSA_Q)[1:8], [25847, -2608894, -518909, 237124, -777960, -876248, 466468])
         self.assertEqual(dsa_mont[:6], [4193792, 25847, 5771523, 7861508, 237124, 7602457])
+
+    def test_gost(self):
+        self.assertEqual(sorted(c.GOST_PI), list(range(256)))
+        # RFC 7801 and GOST R 34.13-2015 Appendix A (ECB)
+        key = bytes.fromhex("8899aabbccddeeff0011223344556677fedcba98765432100123456789abcdef")
+        for plain, cipher in (("1122334455667700ffeeddccbbaa9988", "7f679d90bebc24305a468d42b9d4edcd"),
+                              ("00112233445566778899aabbcceeff0a", "b429912c6e0032f9285452d76718d08b"),
+                              ("112233445566778899aabbcceeff0a00", "f0ca33549d247ceef3f5a5313bd4b157"),
+                              ("2233445566778899aabbcceeff0a0011", "d0b09ccde830b9eb3a02c4c5aa8ada98")):
+            self.assertEqual(_kuznyechik_encrypt(key, bytes.fromhex(plain)).hex(), cipher)
+        # RFC 8891 and GOST R 34.13-2015 Appendix A (ECB)
+        key = bytes.fromhex("ffeeddccbbaa99887766554433221100f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff")
+        for plain, cipher in (("fedcba9876543210", "4ee901e5c2d8ca3d"), ("92def06b3c130a59", "2b073f0494f372a0"),
+                              ("db54c704f8189d20", "de70e715d3556e48"), ("4a98fb2e67a8024c", "11d8d9e9eacfbc1e"),
+                              ("8912409b17b57e41", "7c68260996c67efb")):
+            self.assertEqual(_magma_encrypt(key, bytes.fromhex(plain)).hex(), cipher)
+        # CryptoPro-A (RFC 4357): the generator (1, y) lies on y^2 = x^3 - 3x + 166 and has order q
+        g = (1, c.GOST_CPA_GY)
+        self.assertEqual((g[1] ** 2 - (1 - 3 + 166)) % c.GOST_CPA_P, 0)
+        self.assertIsNone(_ec_mul(c.GOST_CPA_Q, g, -3, c.GOST_CPA_P))
 
     def test_der_oid(self):
         self.assertEqual(c.der_oid("1.2.840.113549.1.1.1").hex(), "06092a864886f70d010101")

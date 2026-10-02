@@ -44,7 +44,8 @@ class Policy:
 _CURVES = "on the agreed curves (NIST P-256/384/521, Brainpool, FRP256v1)"
 ACM_V2 = Policy("acm", "EU ACM v2.0 (ECCG Agreed Cryptographic Mechanisms, April 2025)", {
     "AES": Rule(RECOMMENDED), "AES-128": Rule(RECOMMENDED), "AES-256": Rule(RECOMMENDED),
-    "DES/3DES": Rule(LEGACY, 2027, "only Triple-DES with 168-bit keys, until the end of 2027; single DES is not agreed"),
+    "DES/3DES": Rule(LEGACY, 2027,
+                     "only Triple-DES with 168-bit keys, until the end of 2027; single DES is not agreed"),
     "Blowfish": Rule(NOT_AGREED), "RC4": Rule(NOT_AGREED),
     "Salsa20/ChaCha20": Rule(NOT_AGREED), "Salsa20/ChaCha20 (128-bit key)": Rule(NOT_AGREED),
     "MD5": Rule(NOT_AGREED),
@@ -66,6 +67,8 @@ ACM_V2 = Policy("acm", "EU ACM v2.0 (ECCG Agreed Cryptographic Mechanisms, April
     "HQC / FrodoKEM / McEliece": Rule(DEPENDS, note="FrodoKEM is recommended (in a hybrid); HQC and Classic "
                                                      "McEliece are not agreed"),
     "Falcon (FN-DSA)": Rule(NOT_AGREED), "NTRU Prime (sntrup761)": Rule(NOT_AGREED),
+    "GOST R 34.10 (ECC)": Rule(NOT_AGREED), "Kuznyechik/Streebog (GOST)": Rule(NOT_AGREED),
+    "Magma (GOST 28147-89)": Rule(NOT_AGREED),
 })
 
 POLICIES = {ACM_V2.key: ACM_V2}
