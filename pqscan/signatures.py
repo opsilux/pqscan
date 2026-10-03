@@ -348,13 +348,20 @@ STRING_TOKENS = [
     # symmetric with known key size
     *_tokens("AES-128", "medium", "EVP_aes_128_", "aes-128-", "AES128-"),
     *_tokens("AES-256", "medium", "EVP_aes_256_", "aes-256-", "AES256-"),
-    # post-quantum (TLS group names are CamelCase, SSH algorithm names are lower case)
-    *_tokens("ML-KEM (Kyber)", "high", "ML-KEM", "MLKEM", "mlkem512", "mlkem768", "mlkem1024", "Kyber512",
-             "Kyber768", "Kyber1024", "kyber512", "kyber768", "kyber1024", "OQS_KEM_"),
-    *_tokens("ML-DSA (Dilithium)", "high", "ML-DSA", "mldsa44", "mldsa65", "mldsa87", "Dilithium", "dilithium",
-             "OQS_SIG_"),
-    *_tokens("SLH-DSA (SPHINCS+)", "high", "SLH-DSA", "SPHINCS", "sphincs"),
-    *_tokens("Falcon (FN-DSA)", "high", "Falcon-512", "Falcon-1024", "falcon512", "falcon1024", "FN-DSA"),
+    # post-quantum: parameter sets, hybrid group names (TLS CamelCase, SSH lower case) and APIs name an
+    # implementation; a bare family name is only a mention - wolfSSL ships "Wrong key size for Dilithium."
+    # in its error strings whether or not Dilithium is built in
+    *_tokens("ML-KEM (Kyber)", "high", "ML-KEM-512", "ML-KEM-768", "ML-KEM-1024", "X25519MLKEM768",
+             "SecP256r1MLKEM768", "SecP384r1MLKEM1024", "mlkem768x25519-sha256", "mlkem512", "mlkem768", "mlkem1024",
+             "Kyber512", "Kyber768", "Kyber1024", "kyber512", "kyber768", "kyber1024", "OQS_KEM_"),
+    *_tokens("ML-DSA (Dilithium)", "high", "ML-DSA-44", "ML-DSA-65", "ML-DSA-87", "mldsa44", "mldsa65", "mldsa87",
+             "Dilithium2", "Dilithium3", "Dilithium5", "dilithium2", "dilithium3", "dilithium5", "OQS_SIG_"),
+    *_tokens("SLH-DSA (SPHINCS+)", "high", "SLH-DSA-SHA2-", "SLH-DSA-SHAKE-", "sphincssha2", "sphincsshake"),
+    *_tokens("Falcon (FN-DSA)", "high", "Falcon-512", "Falcon-1024", "falcon512", "falcon1024"),
+    *_tokens("ML-KEM (Kyber)", "low", "ML-KEM", "MLKEM", "Kyber"),
+    *_tokens("ML-DSA (Dilithium)", "low", "ML-DSA", "Dilithium", "dilithium"),
+    *_tokens("SLH-DSA (SPHINCS+)", "low", "SLH-DSA", "SPHINCS", "sphincs"),
+    *_tokens("Falcon (FN-DSA)", "low", "FN-DSA"),
     *_tokens("NTRU Prime (sntrup761)", "high", "sntrup761", "sntrup761x25519-sha512"),
     *_tokens("HQC / FrodoKEM / McEliece", "high", "HQC-128", "HQC-192", "HQC-256", "FrodoKEM", "frodokem",
              "mceliece348864", "mceliece460896", "mceliece6688128", "mceliece8192128"),

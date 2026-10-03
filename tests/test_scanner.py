@@ -134,6 +134,12 @@ class TestDetection(ScanCase):
         self.assertFound(r, "ML-DSA (Dilithium)")
         self.assertNotFound(r, "X25519")  # hybrid group name is not bare X25519
 
+    def test_post_quantum_family_names_are_mentions(self):
+        # wolfSSL's error strings name Dilithium and Falcon whether or not they are built in
+        r = self.scan(_noise(1000, 30) + b"Wrong key size for Falcon.\0Wrong key size for Dilithium.\0" + _noise(1000, 31))
+        self.assertEqual([f.algorithm.name for f in r.filtered("medium")], [])
+        self.assertFound(r, "ML-DSA (Dilithium)", "low")
+
     def test_windows_cng_identifiers_need_bcrypt(self):
         ids = "ECDSA_P256\0ECDSA\0".encode("utf-16-le")
         with_cng = self.scan(b"BCRYPT.dll\0" + _noise(500, 12) + ids)
