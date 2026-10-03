@@ -134,6 +134,18 @@ class TestDetection(ScanCase):
         self.assertFound(r, "ML-DSA (Dilithium)")
         self.assertNotFound(r, "X25519")  # hybrid group name is not bare X25519
 
+    def test_usign_keys_without_comment_line(self):
+        # OpenWrt 18.06 ships its release key as a bare first line plus the base64 key
+        key = b"RWQQNaxzzE5Z41cVmEh2rilAPKLsyfPKm+S4BJWA1Yv+LP1hKebmGtXi"
+        r = self.scan(b"OpenWrt 18.06 release signature\n" + key)
+        self.assertFound(r, "Ed25519", "high")
+        self.assertFound(r, "Embedded public key", "high")
+        signature = base64.b64encode(b"Ed" + bytes(range(8)) + bytes(range(64)))
+        self.assertFound(self.scan(_noise(500, 32) + b"\n" + signature + b"\n"), "Ed25519", "high")
+        # an "ED" public key does not exist, and a slice of a longer base64 run is not a key
+        for blob in (b"RUQ" + b"A" * 53, b"QUJD" + key, key + b"QUJD"):
+            self.assertNotFound(self.scan(blob), "Ed25519")
+
     def test_post_quantum_family_names_are_mentions(self):
         # wolfSSL's error strings name Dilithium and Falcon whether or not they are built in
         r = self.scan(_noise(1000, 30) + b"Wrong key size for Falcon.\0Wrong key size for Dilithium.\0" + _noise(1000, 31))

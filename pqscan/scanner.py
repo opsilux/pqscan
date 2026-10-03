@@ -210,6 +210,34 @@ def scan_pem(data, result, base=0):
         result.add(algorithm, Evidence(label, "pem", "high", [first], n))
 
 
+# signify / OpenWrt usign / minisign: base64 of "Ed" (minisign prehashed: "ED") + 8-byte key id + a 32-byte
+# Ed25519 public key (56 characters) or a 64-byte signature (100 characters). The comment line above it is
+# optional - OpenWrt 18.06 and 19.07 ship release keys without "untrusted comment:".
+_SIGNIFY = re.compile(rb"R[UW][Q-T][A-Za-z0-9+/]{53}(?:[A-Za-z0-9+/]{43}=)?")
+_BASE64_BYTES = frozenset(b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=")
+
+
+def scan_signify(data, result, base=0):
+    found = {}
+    for m in _SIGNIFY.finditer(data):
+        start, end = m.span()
+        if (start and data[start - 1] in _BASE64_BYTES) or (end < len(data) and data[end] in _BASE64_BYTES):
+            continue  # part of a longer base64 run
+        decoded = binascii.a2b_base64(m.group())
+        if len(decoded) == 42 and decoded[:2] == b"Ed":
+            label = "signify/usign/minisign public key (base64)"
+        elif len(decoded) == 74 and decoded[:2] in (b"Ed", b"ED"):
+            label = "signify/usign/minisign signature (base64)"
+        else:
+            continue
+        found.setdefault(label, []).append(base + start)
+    for label, offsets in found.items():
+        result.add("Ed25519", Evidence(label, "key-material", "high", offsets[:MAX_OFFSETS], len(offsets)))
+        if "public key" in label:
+            result.add("Embedded public key", Evidence(label, "key-material", "high", offsets[:MAX_OFFSETS],
+                                                       len(offsets)))
+
+
 _TEXT_BYTES = bytes(range(32, 127)) + b"\t\n\r"
 
 
@@ -291,6 +319,7 @@ def scan_bytes(data, result, text=False, base=0):
 
     if b"-----BEGIN " in data:
         scan_pem(data, result, base)
+    scan_signify(data, result, base)
 
     for library, patterns in sig.LIBRARY_PATTERNS.items():
         # A package list naming libmbedtls.so.14 does not use mbed TLS: libraries count only in binaries.
