@@ -21,6 +21,7 @@ def _finding(f, min_confidence):
         "primitive": alg.primitive,
         "nist_quantum_security_level": alg.nist_level,
         "code_signature": alg.signing,
+        "recommendation": alg.note or None,
         "evidence": [{"label": e.label, "kind": e.kind, "confidence": e.confidence, "offsets": e.offsets,
                       "count": e.count}
                      for e in f.evidence if sig.CONFIDENCE_ORDER.index(e.confidence) >= floor],

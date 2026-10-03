@@ -67,6 +67,15 @@ class TestCli(unittest.TestCase):
             with open(target, encoding="utf-8") as fh:
                 self.assertEqual(json.load(fh)["summary"]["inputs"], 1)
 
+    def test_html_output(self):
+        with tempfile.TemporaryDirectory() as folder:
+            target = os.path.join(folder, "report.html")
+            code, out, _ = self.run_cli(self.crypto_file(), "--html", target)
+            self.assertEqual(code, 0)
+            self.assertIn("HTML report written to", out)
+            with open(target, encoding="utf-8") as fh:
+                self.assertIn("Cryptography report", fh.read())
+
     def test_fail_on_vulnerable(self):
         self.assertEqual(self.run_cli(self.crypto_file())[0], 0)
         self.assertEqual(self.run_cli(self.crypto_file(), "--fail-on-vulnerable")[0], 2)

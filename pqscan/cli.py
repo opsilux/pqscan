@@ -9,7 +9,7 @@ import sys
 import time
 from collections import Counter
 
-from . import __version__, cbom, diff, policy, report
+from . import __version__, cbom, diff, htmlreport, policy, report
 from . import signatures as sig
 from .scanner import DEFAULT_MAX_DEPTH, iter_files, scan_path
 from .unpack import human_size
@@ -295,6 +295,8 @@ def main(argv=None):
     parser.add_argument("--cbom", metavar="FILE", help="write a CycloneDX 1.6 CBOM (JSON) to FILE")
     parser.add_argument("--json", metavar="FILE",
                         help="also write the results as plain JSON to FILE ('-': print only the JSON)")
+    parser.add_argument("--html", metavar="FILE",
+                        help="also write a self-contained HTML report to FILE (verdict, what to replace, where)")
     parser.add_argument("--details", action="store_true",
                         help="for firmware/archives, also print per-file evidence")
     _add_scan_options(parser)
@@ -341,8 +343,13 @@ def main(argv=None):
         with open(args.cbom, "w", encoding="utf-8") as fh:
             json.dump(cbom.build_cbom(scans, args.min_confidence), fh, indent=2)
         print(f"--- CBOM written to {args.cbom}", file=out)
+    results = (report.to_json(scans, args.min_confidence, policy.POLICIES.get(args.policy))
+               if args.json or args.html else None)
+    if args.html:
+        with open(args.html, "w", encoding="utf-8") as fh:
+            fh.write(htmlreport.to_html(results))
+        print(f"--- HTML report written to {args.html}", file=out)
     if args.json:
-        results = report.to_json(scans, args.min_confidence, policy.POLICIES.get(args.policy))
         if args.json == "-":
             json.dump(results, sys.stdout, indent=2)
             print()
