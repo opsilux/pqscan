@@ -1,6 +1,7 @@
 """Command-line interface: python -m pqscan PATH [PATH ...] | python -m pqscan diff OLD NEW"""
 
 import argparse
+import io
 import json
 import os
 import re
@@ -8,7 +9,7 @@ import sys
 import time
 from collections import Counter
 
-from . import __version__, cbom, diff, policy
+from . import __version__, cbom, diff, policy, report
 from . import signatures as sig
 from .scanner import DEFAULT_MAX_DEPTH, iter_files, scan_path
 from .unpack import human_size
@@ -292,6 +293,8 @@ def main(argv=None):
         epilog="To compare two versions: pqscan diff OLD NEW (see pqscan diff --help).")
     parser.add_argument("paths", nargs="+", help="files or directories to scan")
     parser.add_argument("--cbom", metavar="FILE", help="write a CycloneDX 1.6 CBOM (JSON) to FILE")
+    parser.add_argument("--json", metavar="FILE",
+                        help="also write the results as plain JSON to FILE ('-': print only the JSON)")
     parser.add_argument("--details", action="store_true",
                         help="for firmware/archives, also print per-file evidence")
     _add_scan_options(parser)
@@ -302,7 +305,7 @@ def main(argv=None):
                              "Cryptographic Mechanisms v2.0 (EUCC certification, the CRA's state of the art)")
     parser.add_argument("--version", action="version", version=f"pqscan {__version__}")
     args = parser.parse_args(argv)
-    out = sys.stdout
+    out = io.StringIO() if args.json == "-" else sys.stdout  # '-': the JSON is the only output
 
     missing = _report_missing(args.paths)
     if len(missing) == len(args.paths):
@@ -338,6 +341,15 @@ def main(argv=None):
         with open(args.cbom, "w", encoding="utf-8") as fh:
             json.dump(cbom.build_cbom(scans, args.min_confidence), fh, indent=2)
         print(f"--- CBOM written to {args.cbom}", file=out)
+    if args.json:
+        results = report.to_json(scans, args.min_confidence, policy.POLICIES.get(args.policy))
+        if args.json == "-":
+            json.dump(results, sys.stdout, indent=2)
+            print()
+        else:
+            with open(args.json, "w", encoding="utf-8") as fh:
+                json.dump(results, fh, indent=2)
+            print(f"--- JSON written to {args.json}", file=out)
 
     if args.fail_on_vulnerable and vulnerable:
         return 2

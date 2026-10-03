@@ -51,6 +51,22 @@ class TestCli(unittest.TestCase):
         self.assertIn("DEPENDS ON KEY SIZE", out)  # the payload uses RSA
         self.assertIn("RECOMMENDED", out)          # and AES
 
+    def test_json_output(self):
+        import json
+        code, out, _ = self.run_cli(self.crypto_file(), "--json", "-", "--policy", "acm")
+        self.assertEqual(code, 0)
+        data = json.loads(out)  # with '-', the JSON is the only output
+        names = {f["algorithm"] for f in data["inputs"][0]["files"][0]["findings"]}
+        self.assertTrue({"RSA", "AES"} <= names)
+        self.assertEqual(data["summary"]["algorithms"]["RSA"], 1)
+        self.assertIn("depends on key size", [g["status"] for g in data["summary"]["policy"]["groups"]])
+        with tempfile.TemporaryDirectory() as folder:
+            target = os.path.join(folder, "scan.json")
+            code, out, _ = self.run_cli(self.crypto_file(), "--json", target)
+            self.assertIn("JSON written to", out)
+            with open(target, encoding="utf-8") as fh:
+                self.assertEqual(json.load(fh)["summary"]["inputs"], 1)
+
     def test_fail_on_vulnerable(self):
         self.assertEqual(self.run_cli(self.crypto_file())[0], 0)
         self.assertEqual(self.run_cli(self.crypto_file(), "--fail-on-vulnerable")[0], 2)

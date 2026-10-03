@@ -7,6 +7,7 @@ Finds cryptography inside **compiled programs and firmware images** (no source c
 ```
 python -m pqscan PATH [PATH ...]                 # files, folders, firmware images, archives
 python -m pqscan PATH --cbom report.json         # also write a CBOM file
+python -m pqscan PATH --json scan.json           # also write plain JSON (--json - prints only the JSON)
 python -m pqscan firmware.bin --details          # also show evidence for every file inside
 python -m pqscan PATH --min-confidence low       # include weak signals (mentions in scripts)
 python -m pqscan PATH --no-unpack                # scan files as-is, without unpacking
