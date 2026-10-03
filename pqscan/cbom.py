@@ -33,6 +33,7 @@ def _crypto_component(ref, finding, path):
             {"name": "pqscan:risk", "value": alg.risk},
             {"name": "pqscan:confidence", "value": finding.confidence},
             *([{"name": "pqscan:recommendation", "value": alg.note}] if alg.note else []),
+            *[{"name": "pqscan:context", "value": context} for context in finding.contexts],
         ],
     }
 

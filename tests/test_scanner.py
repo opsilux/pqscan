@@ -134,6 +134,20 @@ class TestDetection(ScanCase):
         self.assertFound(r, "ML-DSA (Dilithium)")
         self.assertNotFound(r, "X25519")  # hybrid group name is not bare X25519
 
+    def test_crypt_schemes_explain_findings(self):
+        blowfish = c.words_be(c.BLOWFISH_P, 4)
+        md5 = c.words_be(c.md5_t(), 4)
+        r = self.scan(_noise(800, 40) + blowfish + md5 + b"\0$2b$\0$1$abcd0123$\0" + _noise(800, 41))
+        self.assertIn("bcrypt", " ".join(r.findings["Blowfish"].contexts))
+        self.assertEqual(r.findings["MD5"].contexts, ["MD5-crypt password hashing ($1$)"])
+        data = cbom.build_cbom([[r]])
+        props = [p["value"] for comp in data["components"] for p in comp.get("properties", [])]
+        self.assertIn("MD5-crypt password hashing ($1$)", props)
+        # the same bytes inside machine code, or not ending as a printable C string, explain nothing
+        for code in (b"\x02$1$\x84(\x8c", b"\0$1$(F\x93\xf6", b"\0$2b$"):
+            r = self.scan(_noise(800, 42) + blowfish + md5 + code + _noise(800, 43))
+            self.assertEqual(r.findings["MD5"].contexts + r.findings["Blowfish"].contexts, [])
+
     def test_usign_keys_without_comment_line(self):
         # OpenWrt 18.06 ships its release key as a bare first line plus the base64 key
         key = b"RWQQNaxzzE5Z41cVmEh2rilAPKLsyfPKm+S4BJWA1Yv+LP1hKebmGtXi"

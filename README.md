@@ -132,6 +132,8 @@ On the OpenWrt 25.12.5 image for the TP-Link Archer C7, SSH (X25519, Ed25519, Ch
 - **~ review**: AES with unknown key size, AES-128. Grover's algorithm halves their security.
 - **ok quantum-resistant**: AES-256, SHA-256/512, SHA-3, ChaCha20 and post-quantum algorithms.
 
+**Context.** When a binary also carries a crypt() password-hashing prefix as a C string (`$1$`, `$2b$`, `$5$`, `$6$`), the finding says what the algorithm is used for. Blowfish in musl libc is bcrypt password hashing, so its 64-bit block does not matter; MD5 there is MD5-crypt. The context appears in the text report, JSON, HTML and CBOM (`pqscan:context`). In machine code the same bytes are not a string and are ignored.
+
 ## Tested on
 
 | Input | Result |
@@ -146,7 +148,7 @@ On the OpenWrt 25.12.5 image for the TP-Link Archer C7, SSH (X25519, Ed25519, Ch
 | OpenSSL 3.5.7 (Debian 13) for amd64, arm64, armhf, ppc64el, riscv64 and s390x (big-endian) | ML-KEM and ML-DSA recognised by their NTT tables on every CPU, not only by name |
 | OpenSSL GOST engine 3.0.1 (Debian) for amd64, arm64 and s390x | Kuznyechik/Streebog, Magma and GOST R 34.10 recognised by their tables, curve parameters and names |
 
-102 tests: constant values checked against the standards (DES with known-answer vectors and all 512 words of the tables published in mbed TLS and OpenSSL; Kuznyechik and Magma with the RFC 7801, RFC 8891 and GOST R 34.13-2015 vectors); every unpack format; a built-in SquashFS image generator for edge cases (fragments, sparse and incompressible blocks, metadata crossing block boundaries); archive bombs, damaged and garbage input; no false positives; version comparison; JSON and HTML reports, including hostile strings in the HTML; instruction decoding for every CPU on synthetic ELF files and raw images (the test assemblers are checked against the `capstone` disassembler when it is installed); real firmware images (when present in `samples/`).
+104 tests: constant values checked against the standards (DES with known-answer vectors and all 512 words of the tables published in mbed TLS and OpenSSL; Kuznyechik and Magma with the RFC 7801, RFC 8891 and GOST R 34.13-2015 vectors); every unpack format; a built-in SquashFS image generator for edge cases (fragments, sparse and incompressible blocks, metadata crossing block boundaries); archive bombs, damaged and garbage input; no false positives; version comparison; JSON and HTML reports, including hostile strings in the HTML; instruction decoding for every CPU on synthetic ELF files and raw images (the test assemblers are checked against the `capstone` disassembler when it is installed); real firmware images (when present in `samples/`).
 
 ### Firmware samples
 

@@ -32,6 +32,12 @@ class TestHtmlReport(unittest.TestCase):
         self.assertIn("Post-quantum cryptography found (ML-KEM (Kyber))", page)
         self.assertIn('<span class="badge pq">ML-KEM (Kyber)</span>', page)
 
+    def test_context_is_shown(self):
+        from pqscan import constants as c
+        payload = b"\x7fELF" + bytes(500) + c.words_be(c.BLOWFISH_P, 4) + b"\0$2b$\0" + bytes(500)
+        page = htmlreport.to_html(self.data(payload))
+        self.assertIn("Blowfish: used for bcrypt password hashing", page)
+
     def test_hostile_strings_are_escaped(self):
         data = self.data()
         hostile = '"><script>alert(1)</script><img src=x onerror=alert(2)>'

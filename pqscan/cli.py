@@ -60,6 +60,8 @@ def print_file(r, min_confidence, out, title=None, indent=""):
         print(f"{indent}  {RISK_HEADERS[risk]}", file=out)
         for f in group:
             print(f"{indent}     {f.algorithm.name:<32} {f.confidence:<7} {_evidence_summary(f)}", file=out)
+            for context in f.contexts:
+                print(f"{indent}     {'':<32} {'':<7} (used for {context})", file=out)
             if f.algorithm.note and risk in (sig.QUANTUM_VULNERABLE, sig.CLASSICALLY_WEAK):
                 print(f"{indent}     {'':<32} {'':<7} -> {f.algorithm.note}", file=out)
     if r.libraries:

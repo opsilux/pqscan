@@ -199,6 +199,8 @@ def _files(data):
         out.append('<div class="wrap"><table><tr><th>File</th><th>Recognised as</th><th>Algorithms</th></tr>')
         for f in files:
             badges = "".join(_badge(x["algorithm"], x["risk"]) for x in f["findings"])
+            badges += "".join(f'<br><span class="muted">{_e(x["algorithm"])}: used for {_e(x["context"])}</span>'
+                              for x in f["findings"] if x.get("context"))
             libs = "".join(f'<br><span class="muted">{_e(name)}: {_e(found)}</span>'
                            for name, found in f["libraries"].items())
             known = _e(f["recognised_as"] or f["file_type"]) + libs

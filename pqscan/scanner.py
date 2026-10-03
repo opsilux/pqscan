@@ -32,6 +32,7 @@ class Evidence:
 class Finding:
     algorithm: sig.Algorithm
     evidence: list = field(default_factory=list)
+    contexts: list = field(default_factory=list)  # why the algorithm is there, when the file says so
 
     @property
     def confidence(self):
@@ -332,6 +333,22 @@ def scan_bytes(data, result, text=False, base=0):
                 break
 
 
+# A crypt() scheme prefix that is a whole printable C string or starts one: "$1$", "$2b$...", "$6$rounds=...".
+# The same three bytes turn up in machine code, but not between string terminators.
+_CRYPT_PREFIX = re.compile(rb"(?<![^\x00])\$(1|2[aby]|5|6)\$[ -~]{0,200}\x00")
+
+
+def add_contexts(data, result):
+    """Explain findings that a crypt() password-hashing scheme in the same binary accounts for."""
+    for n, m in enumerate(_CRYPT_PREFIX.finditer(data)):
+        if n >= 64:
+            break
+        algorithm, note = sig.CRYPT_SCHEMES[m.group(1)]
+        finding = result.findings.get(algorithm)
+        if finding and note not in finding.contexts:
+            finding.contexts.append(note)
+
+
 def _gaps(size, covered):
     """The parts of [0, size) outside the covered ranges (which were unpacked and scanned as members)."""
     pos = 0
@@ -437,6 +454,7 @@ def _scan_blob(result, data, ctx):
                                     "likely encrypted, or compressed with an unsupported method")
     if not text:
         scan_code(data, result, covered)
+        add_contexts(data, result)
 
     for region in regions:
         count = 0

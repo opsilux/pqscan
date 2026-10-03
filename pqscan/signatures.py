@@ -410,3 +410,15 @@ LIBRARY_PATTERNS = {
     "Bouncy Castle": [(b"bouncycastle", rb"org/bouncycastle"), (b"BouncyCastle", rb"Org\.BouncyCastle")],
     "liboqs": [(b"liboqs", rb"liboqs[-\w.]*"), (b"OQS_init", rb"OQS_init")],
 }
+
+
+# crypt() password-hashing schemes, by the "$id$" prefix that starts their hashes. When a binary carries the
+# prefix as a C string, it says why the algorithm is there (bcrypt is Blowfish, MD5-crypt is MD5): context
+# for the reader, not extra evidence.
+_BCRYPT = ("Blowfish", "bcrypt password hashing ($2a$/$2b$): the 64-bit block size does not matter here")
+CRYPT_SCHEMES = {
+    b"1": ("MD5", "MD5-crypt password hashing ($1$)"),
+    b"2a": _BCRYPT, b"2b": _BCRYPT, b"2y": _BCRYPT,
+    b"5": ("SHA-256", "SHA-256-crypt password hashing ($5$)"),
+    b"6": ("SHA-512", "SHA-512-crypt password hashing ($6$)"),
+}
