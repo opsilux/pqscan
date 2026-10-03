@@ -366,15 +366,17 @@ STRING_TOKENS = [
     *_tokens("HQC / FrodoKEM / McEliece", "high", "HQC-128", "HQC-192", "HQC-256", "FrodoKEM", "frodokem",
              "mceliece348864", "mceliece460896", "mceliece6688128", "mceliece8192128"),
     *_tokens("LMS / XMSS", "high", "LMS_SHA256_M32", "XMSS_SHA2", "XMSSMT_SHA2", "xmss_sign", "lms_sign"),
-    # GOST: standard names and the algorithm names of OpenSSL's GOST engine
-    *_tokens("GOST R 34.10 (ECC)", "high", "GOST R 34.10-2012", "GOST R 34.10-2001", "gost2012_256", "gost2012_512",
-             "id-GostR3410-2001", "id-tc26-gost3410", "ecrdsa-generic"),
-    *_tokens("GOST R 34.10 (ECC)", "medium", "gost2001", whole_word=True),
-    *_tokens("Kuznyechik/Streebog (GOST)", "high", "kuznyechik", "grasshopper-", "md_gost12_", "GOST R 34.11-2012",
-             "streebog256-generic", "streebog512-generic"),
+    # GOST: the kernel's driver names and the GOST engine's own cipher names exist only where the code is built.
+    # The standard names are OID names: OpenSSL's libcrypto, Python's cryptography and others carry them in
+    # their object tables without implementing GOST, so alone they are mentions. Implementations show up by
+    # their tables and curve parameters (BYTE_PATTERNS).
+    *_tokens("GOST R 34.10 (ECC)", "high", "ecrdsa-generic"),
+    *_tokens("Kuznyechik/Streebog (GOST)", "high", "grasshopper-", "streebog256-generic", "streebog512-generic"),
+    *_tokens("GOST R 34.10 (ECC)", "low", "GOST R 34.10-2012", "GOST R 34.10-2001", "gost2012_256", "gost2012_512",
+             "id-GostR3410-2001", "id-tc26-gost3410", "gost2001"),
     # the kernel's table of hash names (hash_info) lists streebog256 even when the hash is not built in
-    *_tokens("Kuznyechik/Streebog (GOST)", "low", "streebog"),
-    *_tokens("Magma (GOST 28147-89)", "high", "GOST 28147-89", "magma-ctr", "magma-cbc", "magma-ecb", "gost89-"),
+    *_tokens("Kuznyechik/Streebog (GOST)", "low", "kuznyechik", "md_gost12_", "GOST R 34.11-2012", "streebog"),
+    *_tokens("Magma (GOST 28147-89)", "low", "GOST 28147-89", "magma-ctr", "magma-cbc", "magma-ecb", "gost89-"),
     # Embedded keys and certificates are detected from complete PEM blocks (scanner.scan_pem):
     # a lone "-----BEGIN ... KEY-----" is usually just the header constant of a PEM parser.
     # signify / OpenWrt usign / minisign keys and signatures are always Ed25519

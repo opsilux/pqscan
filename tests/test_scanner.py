@@ -84,6 +84,15 @@ class TestDetection(ScanCase):
         for alg in ("Kuznyechik/Streebog (GOST)", "Magma (GOST 28147-89)", "GOST R 34.10 (ECC)"):
             self.assertFound(r, alg, "high")
 
+    def test_gost_oid_names_are_mentions(self):
+        # OpenSSL's object table names GOST algorithms that only the external GOST engine implements
+        names = b"\0".join([b"GOST R 34.10-2012 with 256 bit modulus", b"gost2012_256", b"kuznyechik-ctr",
+                            b"magma-ctr", b"GOST 28147-89", b"md_gost12_256", b"id-GostR3410-2001"])
+        r = self.scan(_noise(1000, 44) + names + _noise(1000, 45))
+        gost = ("GOST R 34.10 (ECC)", "Kuznyechik/Streebog (GOST)", "Magma (GOST 28147-89)")
+        self.assertEqual([f.algorithm.name for f in r.filtered("medium") if f.algorithm.name in gost], [])
+        self.assertFound(r, "GOST R 34.10 (ECC)", "low")
+
     def test_curve_parameters_as_hex_text(self):
         # Bouncy Castle and BN_hex2bn-style code keep curve parameters as text
         r = self.scan(_noise(1000, 28) + f"{c.P256_N:064X}".encode() + b"\0" + _noise(1000, 29))
