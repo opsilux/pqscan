@@ -68,6 +68,7 @@ The scanner finds and unpacks nested formats anywhere in a file, recursively: fi
 | zstd | when `zstandard` is installed |
 | ZIP / JAR / APK, tar, cpio (initramfs) | |
 | U-Boot uImage | header CRC is checked; the image name goes into the report |
+| UBI (raw NAND images) | volumes are reassembled from their eraseblocks in logical order (sequence numbers decide between copies) and named from the volume table; filesystems inside are then unpacked as usual |
 | OpenWrt metadata | version, revision, device model |
 
 Safety: nothing is written to disk. A shared unpack budget protects against archive bombs, damaged or malicious structures are skipped without crashing the scan, and identical files are scanned only once. When no known structure is found and entropy is high, the scanner reports that the image is probably encrypted.
@@ -140,11 +141,12 @@ On the OpenWrt 25.12.5 image for the TP-Link Archer C7, SSH (X25519, Ed25519, Ch
 | OpenWrt 23.05.5, TP-Link Archer C7 v2 (MIPS BE) | kernel 5.15.167 + SquashFS: 1,051 files, 22 MB, about 4.5 s. Ed25519 package-signing key, TLS on mbed TLS 2.28.9 (RSA/ECDSA/ECDH/DH), Dropbear (RSA/Ed25519/X25519, ChaCha20 and SHA-1 built by instructions), WPA3 in `wpad`, MD5/SHA-1 in busybox/libc/pppd/mbed TLS, SHA-1 and ChaCha20 in the kernel. **No** post-quantum algorithms |
 | OpenWrt 25.12.5, same router | kernel 6.12.94, mbed TLS 3.6.6, new apk package-signing key (**ECDSA P-256**). Dropbear gained the **post-quantum hybrid `sntrup761x25519-sha512`** and dropped SHA-1, but still offers classic `curve25519-sha256` |
 | OpenWrt 25.12.5, Xiaomi Mi Router 4A Gigabit (MIPS LE) | uncompressed uImage → LZMA loader → kernel, unpacked recursively |
+| OpenWrt 25.12.5, Dynalink DL-WRX36 factory UBI image (AArch64) | UBI with 128 KiB eraseblocks → `kernel` volume (gzip → Linux 6.12.94 with its initramfs) and `rootfs` volume (SquashFS: all 1,313 inodes, 944 files); Dropbear with `sntrup761x25519-sha512`. Without UBI support the SquashFS stops after its first eraseblock |
 | OpenWrt 25.12.5 on four more CPUs: AArch64 and ARMv7 (armsr root filesystems and kernels), PowerPC (TP-Link TL-WDR4900 v1), RISC-V (Sipeed Lichee RV Dock SD-card image) | the same programs report the same algorithms on all six CPUs (the one exception, `/sbin/mtd`, is built with MD5 only for the MIPS targets); all nine samples (73 MB of images) in 39 s. DES is found in musl libc, pppd and mbed TLS on every CPU, and the hardware crypto engines (EIP93, Talitos) show that they still offer DES, 3DES and MD5 |
 | OpenSSL 3.5.7 (Debian 13) for amd64, arm64, armhf, ppc64el, riscv64 and s390x (big-endian) | ML-KEM and ML-DSA recognised by their NTT tables on every CPU, not only by name |
 | OpenSSL GOST engine 3.0.1 (Debian) for amd64, arm64 and s390x | Kuznyechik/Streebog, Magma and GOST R 34.10 recognised by their tables, curve parameters and names |
 
-95 tests: constant values checked against the standards (DES with known-answer vectors and all 512 words of the tables published in mbed TLS and OpenSSL; Kuznyechik and Magma with the RFC 7801, RFC 8891 and GOST R 34.13-2015 vectors); every unpack format; a built-in SquashFS image generator for edge cases (fragments, sparse and incompressible blocks, metadata crossing block boundaries); archive bombs, damaged and garbage input; no false positives; version comparison; JSON and HTML reports, including hostile strings in the HTML; instruction decoding for every CPU on synthetic ELF files and raw images (the test assemblers are checked against the `capstone` disassembler when it is installed); real firmware images (when present in `samples/`).
+102 tests: constant values checked against the standards (DES with known-answer vectors and all 512 words of the tables published in mbed TLS and OpenSSL; Kuznyechik and Magma with the RFC 7801, RFC 8891 and GOST R 34.13-2015 vectors); every unpack format; a built-in SquashFS image generator for edge cases (fragments, sparse and incompressible blocks, metadata crossing block boundaries); archive bombs, damaged and garbage input; no false positives; version comparison; JSON and HTML reports, including hostile strings in the HTML; instruction decoding for every CPU on synthetic ELF files and raw images (the test assemblers are checked against the `capstone` disassembler when it is installed); real firmware images (when present in `samples/`).
 
 ### Firmware samples
 
@@ -155,6 +157,13 @@ mkdir samples && cd samples
 curl -LO https://downloads.openwrt.org/releases/23.05.5/targets/ath79/generic/openwrt-23.05.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin
 curl -LO https://downloads.openwrt.org/releases/25.12.5/targets/ath79/generic/openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin
 curl -LO https://downloads.openwrt.org/releases/25.12.5/targets/ramips/mt7621/openwrt-25.12.5-ramips-mt7621-xiaomi_mi-router-4a-gigabit-squashfs-sysupgrade.bin
+```
+
+A raw NAND (UBI) image, in `samples/ubi`:
+
+```
+mkdir ubi && cd ubi
+curl -LO https://downloads.openwrt.org/releases/25.12.5/targets/qualcommax/ipq807x/openwrt-25.12.5-qualcommax-ipq807x-dynalink_dl-wrx36-squashfs-factory.ubi
 ```
 
 Other CPUs (for the instruction decoders):
@@ -179,7 +188,7 @@ curl -LO https://deb.debian.org/debian/pool/main/libe/libengine-gost-openssl/lib
 ## Known limitations (v0.6)
 
 - **Constants built by instructions** are not rebuilt when the compiler moves the first half to another register before adding the second (PowerPC compilers sometimes park a partial sum in LR or CTR), for 64-bit constants assembled with shifts on MIPS64, PowerPC64 and RISC-V64 (their 32-bit halves are still found), in MIPS16/microMIPS code, or on other CPUs (Xtensa, ARC...). On x86 an immediate is stored whole, so only the byte search applies, and ChaCha20's constants as four separate immediates are not matched there yet.
-- **Not supported:** UBI/UBIFS, JFFS2, ext2/3/4, CramFS, FIT (device tree), SquashFS 3.x and vendor-modified SquashFS, disk images with partitions (GPT, FAT), and encrypted firmware. Encrypted images are only flagged. A raw kernel inside an unsupported partition is still decoded, but as part of the whole image.
+- **Not supported:** UBIFS (a UBI volume holding UBIFS is scanned as raw bytes, so compressed files inside are missed), JFFS2, ext2/3/4, CramFS, FIT (device tree), SquashFS 3.x and vendor-modified SquashFS, disk images with partitions (GPT, FAT), and encrypted firmware. Encrypted images are only flagged. A raw kernel inside an unsupported partition is still decoded, but as part of the whole image.
 - AES key size cannot be determined from AES constants.
 - Throughput is about 6 MB/s of unpacked data (pure Python, hundreds of `find` passes). A product needs single-pass matching (Aho-Corasick / Hyperscan / Rust).
 - Signatures are parsed only for PE (Authenticode). Mach-O and ELF signatures, and signatures of firmware images themselves, are not yet supported.

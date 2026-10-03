@@ -361,6 +361,109 @@ def _cpio_members(data, entries, start, budget):
         yield Member(f"cpio@0x{start:x}/{name.lstrip('./')}", data[body:end])
 
 
+# UBI, the volume layer of raw NAND images: every physical eraseblock (PEB) starts with an erase-counter
+# header and a volume-id header, so a filesystem stored in a volume is cut into pieces with headers in
+# between. Volumes are reassembled from their logical eraseblocks (LEBs) before anything else looks at them.
+_UBI_EC = struct.Struct(">4sB3xQIII32xI")             # magic, version, erase count, VID offset, data offset, image seq, crc
+_UBI_VID = struct.Struct(">4sBBBBII4xIIII4xQ12xI")    # magic, version, type, copy, compat, vol id, lnum, data size,
+#                                                       used LEBs, data pad, data crc, sequence number, crc
+_UBI_VTBL = struct.Struct(">IIIBBH128sB23xI")         # reserved PEBs, alignment, data pad, type, update marker,
+#                                                       name length, name, flags, crc
+_UBI_LAYOUT_VOLUME = 0x7FFFEFFF
+_UBI_MAX_VOLUMES = 128
+_UBI_MAX_PEBS = 1 << 16
+
+
+def _ubi_crc(block):
+    return zlib.crc32(block) ^ 0xFFFFFFFF  # UBI's CRC-32 has no final inversion
+
+
+def _ubi_ec(data, pos):
+    header = data[pos:pos + 64]
+    if len(header) < 64 or header[:4] != b"UBI#":
+        return None
+    fields = _UBI_EC.unpack(header)
+    return fields if fields[1] == 1 and _ubi_crc(header[:60]) == fields[-1] else None
+
+
+def _ubi_peb_size(data, i):
+    """Distance to the next valid erase-counter header, which is the eraseblock size; 0 if there is none."""
+    limit = i + (1 << 23)
+    j = data.find(b"UBI#", i + 1, limit)
+    for _ in range(64):
+        if j < 0:
+            break
+        if _ubi_ec(data, j):
+            return j - i
+        j = data.find(b"UBI#", j + 1, limit)
+    return 0
+
+
+def _ubi(data, i, budget):
+    first = _ubi_ec(data, i)
+    if first is None:
+        return None
+    _, _, _, vid_offset, data_offset, image_seq, _ = first
+    peb = _ubi_peb_size(data, i)
+    if peb < 1024 or peb & (peb - 1) or not 64 <= vid_offset <= data_offset - 64 or data_offset >= peb:
+        return None
+    lebs, pos, count = {}, i, 0
+    while pos + data_offset <= len(data) and count < _UBI_MAX_PEBS:
+        ec = _ubi_ec(data, pos)
+        if ec is None:
+            if data[pos:pos + 64] != b"\xff" * 64:
+                break  # neither a header nor an erased block: the image ends here
+        elif ec[5] != image_seq:
+            break      # the next UBI image starts here
+        else:
+            vid = data[pos + vid_offset:pos + vid_offset + 64]
+            if len(vid) == 64 and vid[:4] == b"UBI!":
+                (_, _, vol_type, _, _, vol_id, lnum, data_size, _, data_pad, _, sqnum,
+                 crc) = _UBI_VID.unpack(vid)
+                usable = peb - data_offset - data_pad
+                if (_ubi_crc(vid[:60]) == crc and (vol_id < _UBI_MAX_VOLUMES or vol_id == _UBI_LAYOUT_VOLUME)
+                        and lnum < _UBI_MAX_PEBS and 0 < usable):
+                    size = min(data_size, usable) if vol_type == 2 else usable  # 2 = static volume
+                    start = pos + data_offset
+                    if (vol_id, lnum) not in lebs or lebs[vol_id, lnum][0] < sqnum:
+                        lebs[vol_id, lnum] = (sqnum, start, min(start + size, len(data)), usable)
+        pos += peb
+        count += 1
+    if not lebs:
+        return None
+
+    names = {}
+    layout = lebs.get((_UBI_LAYOUT_VOLUME, 0)) or lebs.get((_UBI_LAYOUT_VOLUME, 1))  # the table is kept twice
+    if layout:
+        table = data[layout[1]:layout[2]]
+        for vol_id in range(min(_UBI_MAX_VOLUMES, len(table) // _UBI_VTBL.size)):
+            record = table[vol_id * _UBI_VTBL.size:(vol_id + 1) * _UBI_VTBL.size]
+            reserved, _, _, _, _, name_len, name, _, crc = _UBI_VTBL.unpack(record)
+            if reserved and 0 < name_len < 128 and _ubi_crc(record[:-4]) == crc:
+                names[vol_id] = name[:name_len].decode("utf-8", "replace")
+
+    volumes = sorted({vol_id for vol_id, _ in lebs if vol_id != _UBI_LAYOUT_VOLUME})
+    shown = ", ".join(names.get(v, f"volume {v}") for v in volumes)
+    region = Region(i, pos, f"UBI @0x{i:x} ({peb // 1024} KiB eraseblocks, {len(volumes)} volume(s): {shown})")
+    region.members = _ubi_members(data, lebs, volumes, names, i, budget)
+    return region
+
+
+def _ubi_members(data, lebs, volumes, names, start, budget):
+    for vol_id in volumes:
+        numbers = sorted(lnum for v, lnum in lebs if v == vol_id)
+        usable = lebs[vol_id, numbers[0]][3]
+        size = sum(lebs[vol_id, n][2] - lebs[vol_id, n][1] for n in numbers) + usable * (
+            numbers[-1] + 1 - len(numbers))
+        budget.charge(size)
+        parts = []
+        for lnum in range(numbers[-1] + 1):
+            leb = lebs.get((vol_id, lnum))
+            parts.append(data[leb[1]:leb[2]] if leb else b"\xff" * usable)  # unmapped LEB = erased
+        # a dynamic volume does not record its length: the tail of the last LEB stays, 0xFF padding included
+        yield Member(f"ubi@0x{start:x}/{names.get(vol_id, f'volume{vol_id}')}", b"".join(parts))
+
+
 # ---------------------------------------------------------------- discovery
 
 def _positions(needle, shift=0):
@@ -381,6 +484,7 @@ def _matches(pattern, check=None):
 
 # Order matters only for ties at the same offset: containers first, then streams.
 _FORMATS = [
+    ("ubi", _positions(b"UBI#"), _ubi),
     ("uimage", _positions(b"\x27\x05\x19\x56"), _uimage),
     ("squashfs", _positions(b"hsqs"), _squashfs),
     ("zip", _positions(b"PK\x03\x04"), _zip),
