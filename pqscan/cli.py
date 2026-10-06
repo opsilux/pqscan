@@ -9,7 +9,7 @@ import sys
 import time
 from collections import Counter
 
-from . import __version__, cbom, diff, htmlreport, policy, report
+from . import __version__, cbom, diff, htmlreport, pdf, policy, report
 from . import signatures as sig
 from .scanner import DEFAULT_MAX_DEPTH, iter_files, scan_path
 from .unpack import human_size
@@ -299,6 +299,9 @@ def main(argv=None):
                         help="also write the results as plain JSON to FILE ('-': print only the JSON)")
     parser.add_argument("--html", metavar="FILE",
                         help="also write a self-contained HTML report to FILE (verdict, what to replace, where)")
+    parser.add_argument("--pdf", metavar="FILE",
+                        help="also write the report as an A4 PDF to FILE (printed by Edge, Chrome or Chromium, "
+                             f"whichever is installed; set {pdf.ENV} to choose the browser)")
     parser.add_argument("--details", action="store_true",
                         help="for firmware/archives, also print per-file evidence")
     _add_scan_options(parser)
@@ -346,11 +349,20 @@ def main(argv=None):
             json.dump(cbom.build_cbom(scans, args.min_confidence), fh, indent=2)
         print(f"--- CBOM written to {args.cbom}", file=out)
     results = (report.to_json(scans, args.min_confidence, policy.POLICIES.get(args.policy))
-               if args.json or args.html else None)
+               if args.json or args.html or args.pdf else None)
+    page = htmlreport.to_html(results) if args.html or args.pdf else None
     if args.html:
         with open(args.html, "w", encoding="utf-8") as fh:
-            fh.write(htmlreport.to_html(results))
+            fh.write(page)
         print(f"--- HTML report written to {args.html}", file=out)
+    pdf_failed = False
+    if args.pdf:
+        try:
+            browser = pdf.write_pdf(page, args.pdf)
+            print(f"--- PDF report written to {args.pdf} (printed by {os.path.basename(browser)})", file=out)
+        except pdf.PdfError as exc:
+            print(f"pqscan: PDF not written: {exc}", file=sys.stderr)
+            pdf_failed = True
     if args.json:
         if args.json == "-":
             json.dump(results, sys.stdout, indent=2)
@@ -362,7 +374,7 @@ def main(argv=None):
 
     if args.fail_on_vulnerable and vulnerable:
         return 2
-    return 1 if missing else 0
+    return 1 if missing or pdf_failed else 0
 
 
 if __name__ == "__main__":

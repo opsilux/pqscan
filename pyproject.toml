@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pqscan"
-version = "0.6.1"
+version = "0.7.0"
 description = "Find cryptography inside compiled binaries and firmware; flag what is quantum-vulnerable; emit a CycloneDX CBOM."
 readme = "README.md"
 requires-python = ">=3.9"

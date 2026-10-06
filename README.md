@@ -9,6 +9,7 @@ python -m pqscan PATH [PATH ...]                 # files, folders, firmware imag
 python -m pqscan PATH --cbom report.json         # also write a CBOM file
 python -m pqscan PATH --json scan.json           # also write plain JSON (--json - prints only the JSON)
 python -m pqscan PATH --html report.html         # also write a self-contained HTML report for non-specialists
+python -m pqscan PATH --pdf report.pdf           # also print that report to an A4 PDF (needs Edge, Chrome or Chromium)
 python -m pqscan firmware.bin --details          # also show evidence for every file inside
 python -m pqscan PATH --min-confidence low       # include weak signals (mentions in scripts)
 python -m pqscan PATH --no-unpack                # scan files as-is, without unpacking
@@ -17,6 +18,8 @@ python -m pqscan PATH --policy acm               # also judge the algorithms aga
 ```
 
 The HTML report puts the verdict first ("the post-quantum migration has started with NTRU Prime (sntrup761), but 9 of 1,196 items still use quantum-vulnerable cryptography"), then lists every algorithm by risk with the files that use it and a recommendation, the `--policy` verdicts, and per-file evidence. It is one file with no scripts and no external resources, and everything taken from the scanned files is escaped. It is set as an Opsilux document and prints on A4 as it reads on screen: every hash, path and piece of evidence is on the page, with page numbers in the footer. The report embeds the Archivo typeface (SIL Open Font License 1.1, see `pqscan/assets/Archivo-OFL.txt`).
+
+`--pdf` prints the same report to an A4 PDF. pqscan has no PDF engine of its own, so it uses a Chromium-based browser that is already installed: Edge, Chrome or Chromium, found automatically, or the one named in `PQSCAN_BROWSER`. The browser runs headless with a throwaway profile and its background networking switched off; the report itself loads nothing. If no browser is found, pqscan says so, still writes the other outputs and exits with code 1.
 
 Also available: `--max-depth N` (nesting depth, default 5), `--max-unpack MB` (unpack limit per input file, default 2048) and `--max-size MB` (skip input files larger than this, default 512).
 
@@ -149,7 +152,7 @@ On the OpenWrt 25.12.5 image for the TP-Link Archer C7, SSH (X25519, Ed25519, Ch
 | OpenSSL GOST engine 3.0.1 (Debian) for amd64, arm64 and s390x | Kuznyechik/Streebog, Magma and GOST R 34.10 recognised by their tables and curve parameters. The standard GOST names alone count only as mentions: OpenSSL's own libcrypto lists them in its OID table without implementing GOST |
 | Vendor firmware: AVM FRITZ!OS 8.25 (FRITZ!Box 7590), MikroTik RouterOS 7.24.5 (arm64 `.npk`), Turris OS medkit (Omnia) | all unpacked: 15,637, 575 and 9,426 items. ML-KEM found by its NTT tables in MikroTik's own `libucrypto.so` (and `mlkem768x25519-sha256` in its SSH) and in OpenSSH 10 on Turris. Two zstd streams in the Turris image need `pip install zstandard` |
 
-111 tests: constant values checked against the standards (DES with known-answer vectors and all 512 words of the tables published in mbed TLS and OpenSSL; Kuznyechik and Magma with the RFC 7801, RFC 8891 and GOST R 34.13-2015 vectors); every unpack format; a built-in SquashFS image generator for edge cases (fragments, sparse and incompressible blocks, metadata crossing block boundaries); archive bombs, damaged and garbage input; no false positives; version comparison; JSON and HTML reports, including hostile strings in the HTML and a page that prints whole; instruction decoding for every CPU on synthetic ELF files and raw images (the test assemblers are checked against the `capstone` disassembler when it is installed); real firmware images (when present in `samples/`).
+117 tests: constant values checked against the standards (DES with known-answer vectors and all 512 words of the tables published in mbed TLS and OpenSSL; Kuznyechik and Magma with the RFC 7801, RFC 8891 and GOST R 34.13-2015 vectors); every unpack format; a built-in SquashFS image generator for edge cases (fragments, sparse and incompressible blocks, metadata crossing block boundaries); archive bombs, damaged and garbage input; no false positives; version comparison; JSON, HTML and PDF reports, including hostile strings in the HTML and a page that prints whole (the PDF test uses a real browser when one is installed); instruction decoding for every CPU on synthetic ELF files and raw images (the test assemblers are checked against the `capstone` disassembler when it is installed); real firmware images (when present in `samples/`).
 
 ### Firmware samples
 
@@ -188,7 +191,7 @@ for a in amd64 arm64 armhf ppc64el riscv64 s390x; do curl -LO https://deb.debian
 curl -LO https://deb.debian.org/debian/pool/main/libe/libengine-gost-openssl/libengine-gost-openssl_3.0.1-2_s390x.deb
 ```
 
-## Known limitations (v0.6)
+## Known limitations (v0.7)
 
 - **Constants built by instructions** are not rebuilt when the compiler moves the first half to another register before adding the second (PowerPC compilers sometimes park a partial sum in LR or CTR), for 64-bit constants assembled with shifts on MIPS64, PowerPC64 and RISC-V64 (their 32-bit halves are still found), in MIPS16/microMIPS code, or on other CPUs (Xtensa, ARC...). On x86 an immediate is stored whole, so only the byte search applies, and ChaCha20's constants as four separate immediates are not matched there yet.
 - **Not supported:** UBIFS (a UBI volume holding UBIFS is scanned as raw bytes, so compressed files inside are missed), JFFS2, ext2/3/4, CramFS, FIT (device tree), SquashFS 3.x and vendor-modified SquashFS, disk images with partitions (GPT, FAT), and encrypted firmware. Encrypted images are only flagged. A raw kernel inside an unsupported partition is still decoded, but as part of the whole image.
