@@ -1,12 +1,20 @@
 """A self-contained HTML report for people who do not read JSON: the verdict first, then what to replace and where.
 
-Built from report.to_json(). Every string that comes from a scanned file is escaped, and the page carries a
-Content-Security-Policy that allows no scripts and no external resources, so a hostile firmware image cannot
-turn the report into an attack on whoever opens it.
+Built from report.to_json(). The page is set as an Opsilux document: the Archivo typeface and the logo travel
+inside it, black on white, with colour only where it marks risk. It reads the same on screen and on paper: every
+finding, hash and piece of evidence is printed, none of it hidden behind a click.
+
+Every string that comes from a scanned file is escaped, and the page carries a Content-Security-Policy that allows
+no scripts and no external resources (only its own embedded font), so a hostile firmware image cannot turn the
+report into an attack on whoever opens it.
 """
 
+import base64
 import html
+import os
 import re
+from datetime import datetime
+from functools import lru_cache
 
 from . import diff
 from . import signatures as sig
@@ -23,38 +31,118 @@ _RISK_CLASS = {risk: css for risk, css, _, _ in _RISKS}
 _POLICY_CLASS = {"not agreed": "qv", "legacy, expired": "qv", "depends on key size": "review", "legacy": "weak",
                  "recommended": "ok"}
 _WHERE = 4  # files listed per algorithm before "and N more"
+_MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
+           "November", "December")
+_ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")
 
+# Tokens follow opsilux.com: ink #0A0A0A on white paper, Archivo at 112% width for headings, a monospace for
+# paths and evidence. The risk colours are functional, never decoration, and each passes WCAG AA on white.
 _CSS = """
-:root{--bg:#fff;--fg:#1d2330;--muted:#5d6675;--line:#e3e6eb;--card:#f6f7f9;
---qv:#b42318;--qv-bg:#fdecea;--weak:#b54708;--weak-bg:#fef3e6;--review:#6b5e00;--review-bg:#fbf6d9;
---ok:#067647;--ok-bg:#e7f6ee;--pq:#175cd3;--pq-bg:#e8f0fd;--info:#475467;--info-bg:#eef0f3}
-@media (prefers-color-scheme:dark){:root{--bg:#12151b;--fg:#e6e8ec;--muted:#9aa3b2;--line:#2a2f3a;--card:#1a1e26;
---qv:#ff8a7a;--qv-bg:#3a1714;--weak:#ffb46b;--weak-bg:#3a2510;--review:#e8d36a;--review-bg:#332e0f;
---ok:#6fd3a0;--ok-bg:#0f2e1f;--pq:#8ab4ff;--pq-bg:#13254a;--info:#b4bccb;--info-bg:#232833}}
+:root{--ink:#0A0A0A;--paper:#FFFFFF;--text:#2A2A2A;--muted:#5A5A5A;--hair:#DCDCDC;
+--qv:#B42318;--weak:#B54708;--review:#7A6400;--ok:#067647;
+--mono:ui-monospace,"SFMono-Regular",Consolas,"Liberation Mono",monospace;--gutter:72px}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-main{max-width:1100px;margin:0 auto;padding:32px 16px 48px}
-h1{font-size:26px;margin:0 0 4px}h2{font-size:19px;margin:36px 0 8px}h3{font-size:16px;margin:20px 0 6px}
-p{margin:6px 0}.muted{color:var(--muted)}code,.mono{font-family:ui-monospace,Consolas,monospace;font-size:13px}
-.verdict{margin:20px 0;padding:16px 18px;border-radius:10px;background:var(--card);border-left:5px solid var(--qv);font-size:17px}
-.verdict.good{border-left-color:var(--ok)}.verdict.mixed{border-left-color:var(--pq)}
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:16px 0}
-.card{background:var(--card);border-radius:10px;padding:12px 14px}
-.card b{display:block;font-size:24px;line-height:1.2}.card span{color:var(--muted);font-size:13px}
-table{width:100%;border-collapse:collapse;margin:8px 0}
-th,td{text-align:left;vertical-align:top;padding:7px 8px;border-bottom:1px solid var(--line)}
-th{font-size:13px;color:var(--muted);font-weight:600}
-td.num{text-align:right;white-space:nowrap}
+html{background:var(--ink)}
+body{margin:0;padding:48px 24px;background:var(--ink);color:var(--text);
+font:15px/1.55 "Archivo",system-ui,sans-serif;font-stretch:100%;-webkit-font-smoothing:antialiased}
+.sheet{max-width:1180px;margin:0 auto;padding:36px 56px 56px;background:var(--paper)}
+.masthead{display:flex;align-items:center;justify-content:space-between;gap:24px;margin:0 0 56px}
+.logo{display:block;height:24px;width:auto;color:var(--ink)}
+.wordmark{font-weight:600;font-stretch:112%;font-size:22px;color:var(--ink)}
+.product{font-weight:600;font-stretch:112%;font-size:17px;color:var(--ink)}
+.product span{margin-left:8px;font:12px/1 var(--mono);font-stretch:100%;color:var(--muted)}
+.doc{margin-left:var(--gutter)}
+.meta{display:grid;grid-template-columns:repeat(3,minmax(0,auto)) minmax(0,1fr);margin:0 0 40px;
+border-top:1px solid var(--ink);border-bottom:1px solid var(--hair)}
+.meta div{min-width:0;padding:9px 24px 9px 0}
+.meta div+div{padding-left:24px;border-left:1px solid var(--hair)}
+.meta .image{grid-column:1/-1;padding-left:0;border-left:0;border-top:1px solid var(--hair)}
+.meta dt,.facts dt,th{font:11px/1.4 var(--mono);color:var(--muted)}
+.meta dd{margin:2px 0 0;font:13px/1.4 var(--mono);color:var(--ink);overflow-wrap:anywhere}
+h1{margin:0;max-width:24em;font-weight:600;font-stretch:112%;font-size:clamp(26px,3.2vw,40px);line-height:1.08;
+letter-spacing:-.012em;color:var(--ink);text-wrap:balance}
+.abstract{max-width:42em;margin:22px 0 0;font-size:17px;line-height:1.55;color:var(--text)}
+.part{margin-top:64px}
+h2{position:relative;margin:0 0 20px;padding-top:14px;border-top:1px solid var(--ink);font-weight:600;
+font-stretch:112%;font-size:22px;line-height:1.2;letter-spacing:-.005em;color:var(--ink)}
+h2 .num{position:absolute;left:calc(-1 * var(--gutter));top:21px;font:12px/1 var(--mono);color:var(--muted)}
+h3{margin:32px 0 2px;font-size:15px;font-weight:600;color:var(--ink)}
+.lede{margin:0 0 10px;font-size:14px;color:var(--muted)}
+p{margin:0 0 12px}
+.m{display:inline-block;width:0;height:0;margin-right:8px;border:4.5px solid currentColor;vertical-align:0}
+.m.qv{color:var(--qv)}.m.weak{color:var(--weak)}.m.review{color:var(--review)}.m.ok{color:var(--ok)}
+.m.info{width:9px;height:9px;border:1px solid var(--ink)}
+.alg{display:inline-block;margin:0 14px 2px 0;padding-left:17px;text-indent:-17px;color:var(--ink)}
+.status{white-space:nowrap}
 .wrap{overflow-x:auto}
-.badge{display:inline-block;padding:1px 8px;margin:1px 2px 1px 0;border-radius:999px;font-size:12.5px;white-space:nowrap}
-.qv{color:var(--qv);background:var(--qv-bg)}.weak{color:var(--weak);background:var(--weak-bg)}
-.review{color:var(--review);background:var(--review-bg)}.ok{color:var(--ok);background:var(--ok-bg)}
-.pq{color:var(--pq);background:var(--pq-bg)}.info{color:var(--info);background:var(--info-bg)}
-details summary{cursor:pointer;color:var(--muted);font-size:13px}
-details ul{margin:6px 0 0;padding-left:18px;font-size:13px}
-footer{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
-@media print{details{display:block}details>summary{display:none}.verdict,.card{break-inside:avoid}}
+table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:14px}
+th{padding:8px 16px 6px 0;font-weight:400;text-align:left;vertical-align:bottom;border-bottom:1px solid var(--ink)}
+td{padding:9px 16px 9px 0;vertical-align:top;color:var(--ink);border-bottom:1px solid var(--hair)}
+th:last-child,td:last-child{padding-right:0}
+.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+code,.mono{font-family:var(--mono);font-size:12.5px;overflow-wrap:anywhere}
+.paths code{display:block}
+.more,.aside{color:var(--muted)}
+.aside{display:block;margin-top:3px;font-size:13px}
+.ev{margin:8px 0 0;padding:0;list-style:none;font:11px/1.55 var(--mono);color:var(--muted);overflow-wrap:anywhere}
+.ev b{font-weight:400;color:var(--ink)}
+.facts{display:grid;grid-template-columns:150px minmax(0,1fr);margin:0 0 28px;border-top:1px solid var(--hair)}
+.facts dt{padding:10px 16px 9px 0;border-bottom:1px solid var(--hair)}
+.facts dd{margin:0;padding:8px 0;color:var(--ink);border-bottom:1px solid var(--hair);overflow-wrap:anywhere}
+.hash{font:12.5px/1.5 var(--mono);word-break:break-all}
+.notes{margin:0;padding-left:1.1em}
+.error{color:var(--qv)}
+.method p{max-width:46em;color:var(--text)}
+.sign{margin-top:56px;padding-top:14px;border-top:1px solid var(--hair);font-size:13px;color:var(--muted)}
+.sign b{font-weight:600;font-stretch:112%;color:var(--ink)}
+@media screen and (max-width:760px){
+body{padding:0}.sheet{padding:24px 20px 40px}.masthead{margin-bottom:36px}.doc{margin-left:0}
+h2 .num{position:static;margin-right:12px}.facts{grid-template-columns:1fr}
+.facts dt{padding-bottom:0;border-bottom:0}table{min-width:620px}
+.meta{grid-template-columns:1fr}.meta div,.meta div+div{padding:8px 0;border-left:0}
+.meta div+div{border-top:1px solid var(--hair)}}
+@page{size:A4;margin:16mm 15mm 18mm;
+@bottom-left{content:"pqscan by Opsilux";font:7.5pt "Archivo",sans-serif;color:#5A5A5A}
+@bottom-right{content:counter(page) " / " counter(pages);font:7.5pt "Archivo",sans-serif;color:#5A5A5A}}
+@media print{
+html,body{background:#fff}body{padding:0;font-size:9.5pt}
+.sheet{max-width:none;padding:0}.masthead{margin-bottom:9mm}.logo{height:6mm}.doc{margin-left:0}
+h1{font-size:19pt}.abstract{font-size:10.5pt}h2{font-size:14pt}h2 .num{position:static;margin-right:10px}
+.part{margin-top:10mm}table{font-size:8.5pt}code,.mono,.hash{font-size:8pt}.ev{font-size:7pt}
+.aside{font-size:8pt}.lede{font-size:9pt}.meta dt,.facts dt,th{font-size:7pt}.meta dd{font-size:8pt}
+.facts dd{font-size:9pt}
+.wrap{overflow:visible}thead{display:table-header-group}
+tr,.facts dt,.facts dd{break-inside:avoid}h2,h3,.lede{break-after:avoid}
+.m{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 """
+
+
+@lru_cache(None)
+def _asset(name):
+    """The bytes of a file shipped in pqscan/assets, or None when it is missing (the report still builds)."""
+    try:
+        with open(os.path.join(_ASSETS, name), "rb") as fh:
+            return fh.read()
+    except OSError:
+        return None
+
+
+def _font_face():
+    font = _asset("archivo-var.woff2")
+    if font is None:
+        return ""
+    # Archivo, SIL Open Font License 1.1 (assets/Archivo-OFL.txt), embedded so the report needs no network
+    return ('@font-face{font-family:"Archivo";src:url(data:font/woff2;base64,'
+            + base64.b64encode(font).decode("ascii")
+            + ') format("woff2");font-weight:100 900;font-stretch:62% 125%}')
+
+
+def _logo():
+    svg = _asset("opsilux-logo.svg")
+    if svg is None:
+        return '<span class="wordmark">Opsilux</span>'
+    svg = svg.decode("utf-8")
+    return svg[svg.index("<svg"):].replace("<svg ", '<svg class="logo" role="img" aria-label="Opsilux" ', 1).strip()
 
 
 def _e(value):
@@ -65,6 +153,16 @@ def _short(path):
     """'squashfs@0x29d928/usr/sbin/dropbear' -> '/usr/sbin/dropbear'; region names alone stay as they are."""
     shown = re.sub(r"[a-z0-9_]+@0x[0-9a-f]+", "", path or "")
     return shown if shown.strip("/!") else (path or "")
+
+
+def _path(path):
+    """A path for display: shortened, escaped, with a line-break opportunity after every slash."""
+    return _e(_short(path)).replace("/", "/<wbr>")
+
+
+def _join(names):
+    """['a'] -> 'a'; ['a', 'b', 'c'] -> 'a, b and c'."""
+    return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
 
 
 def _size(n):
@@ -78,9 +176,26 @@ def _plural(n, noun):
     return noun if n == 1 else noun + "s"
 
 
-def _badge(name, risk):
-    css = "pq" if name in diff.POST_QUANTUM else _RISK_CLASS.get(risk, "info")
-    return f'<span class="badge {css}">{_e(name)}</span>'
+def _date(stamp):
+    """'2026-10-06T17:23:14+00:00' -> '6 October 2026, 17:23 UTC'; anything unexpected is shown as it is."""
+    try:
+        when = datetime.fromisoformat(stamp)
+    except (TypeError, ValueError):
+        return stamp
+    offset = when.utcoffset()
+    zone = "UTC" if offset is not None and not offset.total_seconds() else when.strftime("%z") or "local time"
+    return f"{when.day} {_MONTHS[when.month - 1]} {when.year}, {when:%H:%M} {zone}"
+
+
+def _marker(css):
+    return f'<i class="m {css}"></i>'
+
+
+def _alg(name, risk):
+    css = _RISK_CLASS.get(risk, "info")
+    if name in diff.POST_QUANTUM:
+        css += " pq"
+    return f'<span class="alg">{_marker(css)}{_e(name)}</span>'
 
 
 def _algorithms(data):
@@ -102,35 +217,49 @@ def _verdict(data, algos):
     floor = data["min_confidence"]
     post_quantum = sorted(n for n in algos if n in diff.POST_QUANTUM)
     if post_quantum and vulnerable:
-        return "mixed", (f"The post-quantum migration has started ({', '.join(post_quantum)}), but {vulnerable:,} of "
+        return "mixed", (f"The post-quantum migration has started with {_join(post_quantum)}, but {vulnerable:,} of "
                          f"{items:,} items still use quantum-vulnerable cryptography.")
     if post_quantum:
-        return "good", f"Post-quantum cryptography found ({', '.join(post_quantum)}) and no quantum-vulnerable algorithm."
+        return "good", (f"Post-quantum cryptography found: {_join(post_quantum)}. No quantum-vulnerable algorithm "
+                        f"was found at {floor} confidence or higher.")
     if vulnerable:
         return "bad", (f"{vulnerable:,} of {items:,} items use quantum-vulnerable cryptography. No post-quantum "
                        f"algorithm was found at {floor} confidence or higher.")
     return "good", f"No quantum-vulnerable cryptography found at {floor} confidence or higher."
 
 
-def _where(files):
-    unique = sorted(set(files), key=_short)
-    shown = ", ".join(f'<code title="{_e(p)}">{_e(_short(p))}</code>' for p in unique[:_WHERE])
-    return shown + (f' <span class="muted">and {len(unique) - _WHERE} more</span>' if len(unique) > _WHERE else "")
-
-
-def _cards(data, algos):
+def _abstract(data, algos):
+    """The figures behind the verdict, as one paragraph rather than a row of tiles."""
     s = data["summary"]
+    with_crypto = sum(i["items_with_crypto"] for i in data["inputs"])
+    vulnerable = s["items_using_quantum_vulnerable_crypto"]
     weak = sorted(n for n, a in algos.items() if a["risk"] == sig.CLASSICALLY_WEAK and not a["signing"])
     post_quantum = sorted(n for n in algos if n in diff.POST_QUANTUM)
-    cards = [
-        (f"{s['items']:,}", f"items scanned in {s['inputs']} {_plural(s['inputs'], 'input')}"),
-        (f"{s['items_using_quantum_vulnerable_crypto']:,}", "items use quantum-vulnerable crypto"),
-        (str(len(weak)), _plural(len(weak), "classically weak algorithm") + (f": {', '.join(weak)}" if weak else "")),
-        (str(len(post_quantum)), _plural(len(post_quantum), "post-quantum algorithm")
-         + (f": {', '.join(post_quantum)}" if post_quantum else "")),
-    ]
-    return '<div class="cards">' + "".join(f"<div class=\"card\"><b>{_e(big)}</b><span>{_e(small)}</span></div>"
-                                          for big, small in cards) + "</div>"
+    text = (f"pqscan read {s['items']:,} {_plural(s['items'], 'item')} in {s['inputs']} "
+            f"{_plural(s['inputs'], 'input')}. {with_crypto:,} of them contain cryptography")
+    text += (f", and {vulnerable:,} use cryptography that a quantum computer would break." if vulnerable else
+             ", and none uses cryptography that a quantum computer would break.")
+    if weak:
+        text += f" Weak today: {_join(weak)}."
+    if post_quantum:
+        text += f" Post-quantum: {_join(post_quantum)}."
+    return f'<p class="abstract">{_e(text)}</p>'
+
+
+def _where(files):
+    unique = sorted(set(files), key=_short)
+    shown = "".join(f'<code title="{_e(p)}">{_path(p)}</code>' for p in unique[:_WHERE])
+    more = f'<span class="more">and {len(unique) - _WHERE} more</span>' if len(unique) > _WHERE else ""
+    return f'<div class="paths">{shown}{more}</div>'
+
+
+def _table(columns, rows):
+    """`columns`: (name, width in %); a name starting with '>' is a right-aligned number column."""
+    cols = "".join(f'<col style="width:{width}%">' for _, width in columns)
+    head = "".join(f'<th class="num">{_e(name[1:])}</th>' if name.startswith(">") else f"<th>{_e(name)}</th>"
+                   for name, _ in columns)
+    return (f'<div class="wrap"><table><colgroup>{cols}</colgroup><thead><tr>{head}</tr></thead><tbody>'
+            + "".join(rows) + "</tbody></table></div>")
 
 
 def _risk_tables(algos):
@@ -139,40 +268,30 @@ def _risk_tables(algos):
         rows = sorted((n, a) for n, a in algos.items() if a["risk"] == risk and not a["signing"])
         if not rows:
             continue
-        out.append(f'<h3><span class="badge {css}">{_e(title)}</span></h3><p class="muted">{_e(explanation)}</p>')
-        out.append('<div class="wrap"><table><tr><th>Algorithm</th><th>Items</th><th>Where</th>'
-                   '<th>Recommendation</th></tr>')
-        for name, a in rows:
-            out.append(f"<tr><td>{_badge(name, risk)}</td><td class=\"num\">{len(set(a['files']))}</td>"
-                       f"<td>{_where(a['files'])}</td><td>{_e(a['note'])}</td></tr>")
-        out.append("</table></div>")
+        out.append(f'<h3>{_marker(css)}{_e(title)}</h3><p class="lede">{_e(explanation)}</p>')
+        out.append(_table([("Algorithm", 22), (">Items", 8), ("Where", 38), ("Recommendation", 32)], [
+            f'<tr><td>{_alg(name, risk)}</td><td class="num">{len(set(a["files"]))}</td>'
+            f'<td>{_where(a["files"])}</td><td>{_e(a["note"])}</td></tr>' for name, a in rows]))
     signing = sorted((n, a) for n, a in algos.items() if a["signing"])
     if signing:
         out.append("<h3>How the files are signed</h3>")
-        out.append('<div class="wrap"><table><tr><th>Signature</th><th>Items</th><th>Where</th></tr>')
-        for name, a in signing:
-            out.append(f"<tr><td>{_badge(name, a['risk'])}</td><td class=\"num\">{len(set(a['files']))}</td>"
-                       f"<td>{_where(a['files'])}</td></tr>")
-        out.append("</table></div>")
+        out.append(_table([("Signature", 22), (">Items", 8), ("Where", 70)], [
+            f'<tr><td>{_alg(name, a["risk"])}</td><td class="num">{len(set(a["files"]))}</td>'
+            f'<td>{_where(a["files"])}</td></tr>' for name, a in signing]))
     return "\n".join(out)
 
 
 def _policy(data):
     rulebook = data["summary"].get("policy")
-    if not rulebook:
-        return ""
-    out = [f"<h2>{_e(rulebook['name'])}</h2>"]
     if not rulebook["groups"]:
-        out.append('<p class="muted">No algorithm the rulebook covers was found.</p>')
-    else:
-        out.append('<div class="wrap"><table><tr><th>Status</th><th>Algorithm</th><th>Items</th><th>Note</th></tr>')
-        for group in rulebook["groups"]:
-            css = _POLICY_CLASS.get(group["status"], "info")
-            for a in group["algorithms"]:
-                out.append(f'<tr><td><span class="badge {css}">{_e(group["status"])}</span></td>'
-                           f"<td>{_e(a['algorithm'])}</td><td class=\"num\">{a['items']}</td><td>{_e(a['note'])}</td></tr>")
-        out.append("</table></div>")
-    return "\n".join(out)
+        return '<p class="lede">No algorithm the rulebook covers was found.</p>'
+    rows = []
+    for group in rulebook["groups"]:
+        css = _POLICY_CLASS.get(group["status"], "info")
+        for a in group["algorithms"]:
+            rows.append(f'<tr><td class="status">{_marker(css)}{_e(group["status"])}</td>'
+                        f'<td>{_e(a["algorithm"])}</td><td class="num">{a["items"]}</td><td>{_e(a["note"])}</td></tr>')
+    return _table([("Status", 20), ("Algorithm", 22), (">Items", 8), ("Note", 50)], rows)
 
 
 def _evidence(finding):
@@ -180,13 +299,13 @@ def _evidence(finding):
     for e in finding["evidence"]:
         where = ", ".join(f"0x{o:x}" for o in e["offsets"])
         count = f" ×{e['count']}" if e["count"] > 1 else ""
-        rows.append(f"<li>{_e(finding['algorithm'])}: {_e(e['label'])} <span class=\"muted\">({_e(e['kind'])}, "
-                    f"{_e(e['confidence'])}{_e(count)}{', at ' + _e(where) if where else ''})</span></li>")
+        rows.append(f"<li><b>{_e(finding['algorithm'])}</b>: {_e(e['label'])} ({_e(e['kind'])}, "
+                    f"{_e(e['confidence'])}{_e(count)}{', at ' + _e(where) if where else ''})</li>")
     return "".join(rows)
 
 
 def _files(data):
-    out = ["<h2>Files</h2>"]
+    out = []
     for item in data["inputs"]:
         if len(data["inputs"]) > 1:
             out.append(f"<h3><code>{_e(item['path'])}</code></h3>")
@@ -194,71 +313,86 @@ def _files(data):
             min((sig.RISK_ORDER.index(x["risk"]) for x in f["findings"]), default=len(sig.RISK_ORDER)),
             _short(f["path"])))
         if not files:
-            out.append('<p class="muted">No cryptography found.</p>')
+            out.append('<p class="lede">No cryptography found.</p>')
             continue
-        out.append('<div class="wrap"><table><tr><th>File</th><th>Recognised as</th><th>Algorithms</th></tr>')
+        rows = []
         for f in files:
-            badges = "".join(_badge(x["algorithm"], x["risk"]) for x in f["findings"])
-            badges += "".join(f'<br><span class="muted">{_e(x["algorithm"])}: used for {_e(x["context"])}</span>'
-                              for x in f["findings"] if x.get("context"))
-            libs = "".join(f'<br><span class="muted">{_e(name)}: {_e(found)}</span>'
-                           for name, found in f["libraries"].items())
-            known = _e(f["recognised_as"] or f["file_type"]) + libs
-            evidence = (f"<details><summary>evidence</summary><ul>{''.join(_evidence(x) for x in f['findings'])}"
-                        f"</ul></details>") if f["findings"] else ""
-            duplicate = (f'<br><span class="muted">same content as <code>{_e(_short(f["duplicate_of"]))}</code></span>'
+            algorithms = "".join(_alg(x["algorithm"], x["risk"]) for x in f["findings"])
+            algorithms += "".join(f'<span class="aside">{_e(x["algorithm"])}: used for {_e(x["context"])}</span>'
+                                  for x in f["findings"] if x.get("context"))
+            evidence = f'<ul class="ev">{"".join(_evidence(x) for x in f["findings"])}</ul>' if f["findings"] else ""
+            libs = "".join(f'<span class="aside">{_e(name)}: {_e(found)}</span>' for name, found in f["libraries"].items())
+            duplicate = (f'<span class="aside">same content as <code>{_path(f["duplicate_of"])}</code></span>'
                          if f.get("duplicate_of") else "")
-            out.append(f"<tr><td><code title=\"{_e(f['path'])}\">{_e(_short(f['path']))}</code>{duplicate}</td>"
-                       f"<td>{known}</td><td>{badges}{evidence}</td></tr>")
-        out.append("</table></div>")
+            rows.append(f'<tr><td><code title="{_e(f["path"])}">{_path(f["path"])}</code>{duplicate}</td>'
+                        f'<td>{_e(f["recognised_as"] or f["file_type"])}{libs}</td><td>{algorithms}{evidence}</td></tr>')
+        out.append(_table([("File", 28), ("Recognised as", 20), ("Algorithms and evidence", 52)], rows))
     return "\n".join(out)
 
 
 def _inputs(data):
-    out = ["<h2>Inputs</h2>", '<div class="wrap"><table><tr><th>Input</th><th>Type</th><th>Size</th>'
-           "<th>Items</th><th>SHA-256</th></tr>"]
+    out = []
     for item in data["inputs"]:
         kind = " · ".join(x for x in (item["firmware"], item["file_type"]) if x)
-        size = _size(item["size"]) if item["size"] is not None else ""
-        error = f'<br><span class="badge qv">{_e(item["error"])}</span>' if item["error"] else ""
-        notes = (f"<details><summary>{len(item['notes'])} note(s)</summary><ul>"
-                 + "".join(f"<li>{_e(n)}</li>" for n in item["notes"]) + "</ul></details>") if item["notes"] else ""
-        out.append(f"<tr><td><code>{_e(item['path'])}</code>{error}{notes}</td><td>{_e(kind)}</td>"
-                   f"<td class=\"num\">{_e(size)}</td><td class=\"num\">{item['items']:,}"
-                   f" <span class=\"muted\">({item['items_with_crypto']} with crypto)</span></td>"
-                   f"<td class=\"mono\">{_e(item['sha256'] or '')}</td></tr>")
-    out.append("</table></div>")
+        facts = [("Input", f'<code>{_e(item["path"]).replace("/", "/<wbr>")}</code>')]
+        if item["error"]:
+            facts.append(("Error", f'<span class="error">{_e(item["error"])}</span>'))
+        facts += [("Type", _e(kind)),
+                  ("Size", _e(_size(item["size"])) if item["size"] is not None else ""),
+                  ("Items", f'{item["items"]:,} <span class="more">({item["items_with_crypto"]} with crypto)</span>'),
+                  ("SHA-256", f'<span class="hash">{_e(item["sha256"] or "")}</span>')]
+        if item["notes"]:
+            facts.append((f"{len(item['notes'])} {_plural(len(item['notes']), 'note')}",
+                          '<ul class="notes">' + "".join(f"<li>{_e(n)}</li>" for n in item["notes"]) + "</ul>"))
+        out.append('<dl class="facts">' + "".join(f"<dt>{_e(k)}</dt><dd>{v}</dd>" for k, v in facts) + "</dl>")
     return "\n".join(out)
+
+
+def _method(data):
+    return ("<p>pqscan reads the bytes of each file: names, constant tables, instruction-built constants, keys "
+            "and certificates. Presence is not use: a linked algorithm may never run, and configuration can narrow "
+            "what a program offers. Confidence: high = a distinctive table, key or name; medium = a strong hint"
+            + ("; low-confidence mentions are left out of this report." if data["min_confidence"] != "low" else
+               "; low = a mention, such as a name in a text file.") + "</p>")
+
+
+def _part(number, title, body):
+    return (f'<section class="part"><h2><span class="num">{number}</span>{_e(title)}</h2>{body}</section>')
 
 
 def to_html(data):
     """`data`: the dict report.to_json() returns. Returns one self-contained HTML page."""
     algos = _algorithms(data)
-    mood, sentence = _verdict(data, algos)
+    _, sentence = _verdict(data, algos)
     names = ", ".join(_short(i["path"]).replace("\\", "/").rsplit("/", 1)[-1] for i in data["inputs"][:3])
     more = f" and {len(data['inputs']) - 3} more" if len(data["inputs"]) > 3 else ""
     tool = data["tool"]
+    rulebook = data["summary"].get("policy")
+    parts = [("What was found, by risk", _risk_tables(algos) or '<p class="lede">No cryptography found.</p>')]
+    if rulebook:
+        parts.append((rulebook["name"], _policy(data)))
+    parts += [("Files", _files(data)),
+              (_plural(len(data["inputs"]), "Input"), _inputs(data)),
+              ("How to read this report", f'<div class="method">{_method(data)}</div>')]
+    meta = [("Document", "Cryptography report"), ("Generated", _date(data["generated"])),
+            ("Findings", f"{data['min_confidence']} confidence and above"), ("Tool", f"{tool['name']} {tool['version']}")]
+    image = (_plural(len(data["inputs"]), "Image"), names + more)
     return "\n".join([
         "<!doctype html>",
         '<html lang="en"><head><meta charset="utf-8">',
-        '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'">',
+        '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; '
+        'font-src data:">',
         '<meta name="viewport" content="width=device-width,initial-scale=1">',
         f"<title>Cryptography report: {_e(names + more)}</title>",
-        f"<style>{_CSS}</style></head><body><main>",
-        "<h1>Cryptography report</h1>",
-        f'<p class="muted">{_e(names + more)} · generated {_e(data["generated"])} · {_e(tool["name"])} '
-        f'{_e(tool["version"])} · findings at {_e(data["min_confidence"])} confidence or higher</p>',
-        f'<div class="verdict {mood}">{_e(sentence)}</div>',
-        _cards(data, algos),
-        "<h2>What was found, by risk</h2>",
-        _risk_tables(algos) or '<p class="muted">No cryptography found.</p>',
-        _policy(data),
-        _files(data),
-        _inputs(data),
-        "<footer><p>pqscan reads the bytes of each file: names, constant tables, instruction-built constants, keys "
-        "and certificates. Presence is not use: a linked algorithm may never run, and configuration can narrow "
-        "what a program offers. Confidence: high = a distinctive table, key or name; medium = a strong hint"
-        + ("; low-confidence mentions are left out of this report." if data["min_confidence"] != "low" else
-           "; low = a mention, such as a name in a text file.") + "</p></footer>",
-        "</main></body></html>",
+        f"<style>{_font_face()}{_CSS}</style></head><body><div class=\"sheet\">",
+        f'<header class="masthead">{_logo()}<span class="product">{_e(tool["name"])}'
+        f'<span>{_e(tool["version"])}</span></span></header>',
+        '<main class="doc">',
+        '<dl class="meta">' + "".join(f"<div><dt>{_e(k)}</dt><dd>{_e(v)}</dd></div>" for k, v in meta)
+        + f'<div class="image"><dt>{_e(image[0])}</dt><dd>{_e(image[1])}</dd></div></dl>',
+        f"<h1>{_e(sentence)}</h1>",
+        _abstract(data, algos),
+        *(_part(n, title, body) for n, (title, body) in enumerate(parts, 1)),
+        f'<p class="sign"><b>{_e(tool["name"])}</b> {_e(tool["version"])} by Opsilux · opsilux.com</p>',
+        "</main></div></body></html>",
     ])
