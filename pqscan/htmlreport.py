@@ -283,15 +283,55 @@ def _risk_tables(algos):
 
 def _policy(data):
     rulebook = data["summary"].get("policy")
-    if not rulebook["groups"]:
+    if not rulebook["groups"] and not rulebook.get("keys"):
         return '<p class="lede">No algorithm the rulebook covers was found.</p>'
-    rows = []
+    rows, key_rows = [], []
     for group in rulebook["groups"]:
         css = _POLICY_CLASS.get(group["status"], "info")
         for a in group["algorithms"]:
             rows.append(f'<tr><td class="status">{_marker(css)}{_e(group["status"])}</td>'
                         f'<td>{_e(a["algorithm"])}</td><td class="num">{a["items"]}</td><td>{_e(a["note"])}</td></tr>')
-    return _table([("Status", 20), ("Algorithm", 22), (">Items", 8), ("Note", 50)], rows)
+    for group in rulebook.get("keys", []):
+        css = _POLICY_CLASS.get(group["status"], "info")
+        for k in group["keys"]:
+            key_rows.append(f'<tr><td class="status">{_marker(css)}{_e(group["status"])}</td>'
+                            f'<td>{_e(k["key"])}</td><td class="num">{k["count"]}</td><td>{_e(k["note"])}</td></tr>')
+    columns = [("Status", 20), ("Algorithm", 22), (">Items", 8), ("Note", 50)]
+    out = [_table(columns, rows)] if rows else []
+    if key_rows:
+        out.append('<h3>Keys and certificates, by size</h3><p class="lede">A key has one size, so it gets a definite '
+                   'answer where the same algorithm in code can only depend on the key it is given.</p>')
+        out.append(_table([("Status", 20), ("Key", 22), (">Count", 8), ("Note", 50)], key_rows))
+    return "\n".join(out)
+
+
+def _keys_found(data):
+    """(label, kind) -> algorithm, count and the files, over every input."""
+    found = {}
+    for item in data["inputs"]:
+        for f in item["files"]:
+            if f.get("duplicate_of"):
+                continue
+            for k in f.get("keys", []):
+                entry = found.setdefault((k["label"], k["kind"]), {"algorithm": k["algorithm"], "count": 0,
+                                                                  "files": []})
+                entry["count"] += k["count"]
+                entry["files"].append(f["path"])
+    return found
+
+
+def _key_table(data):
+    found = _keys_found(data)
+    if not found:
+        return ""
+    rows = []
+    for (label, kind), k in sorted(found.items(), key=lambda kv: (-kv[1]["count"], kv[0])):
+        risk = sig.ALGORITHMS[k["algorithm"]].risk if k["algorithm"] in sig.ALGORITHMS else sig.INFO
+        rows.append(f'<tr><td>{_alg(label, risk)}</td><td>{_e(kind)}</td><td class="num">{k["count"]}</td>'
+                    f'<td>{_where(k["files"])}</td></tr>')
+    return ('<h3>Keys and certificates, by size</h3><p class="lede">Read from the keys and certificates themselves. '
+            'Code that implements an algorithm has no single key size.</p>'
+            + _table([("Key", 22), ("Kind", 16), (">Count", 8), ("Where", 54)], rows))
 
 
 def _evidence(finding):
@@ -368,7 +408,8 @@ def to_html(data):
     more = f" and {len(data['inputs']) - 3} more" if len(data["inputs"]) > 3 else ""
     tool = data["tool"]
     rulebook = data["summary"].get("policy")
-    parts = [("What was found, by risk", _risk_tables(algos) or '<p class="lede">No cryptography found.</p>')]
+    found = (_risk_tables(algos) + _key_table(data)) or '<p class="lede">No cryptography found.</p>'
+    parts = [("What was found, by risk", found)]
     if rulebook:
         parts.append((rulebook["name"], _policy(data)))
     parts += [("Files", _files(data)),

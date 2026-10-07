@@ -9,7 +9,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 from functools import lru_cache
 
-from . import isa
+from . import isa, keys
 from . import signatures as sig
 from .unpack import Budget, BudgetExceeded, find_regions, firmware_metadata
 
@@ -54,6 +54,7 @@ class FileResult:
     notes: list = field(default_factory=list)      # warnings: unsupported formats, budget, entropy
     firmware: str = None                           # firmware description from metadata, if any
     duplicate_of: str = None                       # identical content was already scanned at this path
+    keys: dict = field(default_factory=dict)       # keys.Key -> [count, first offset]
     error: str = None
 
     @property
@@ -69,6 +70,12 @@ class FileResult:
                 existing.offsets = sorted(existing.offsets + evidence.offsets)[:MAX_OFFSETS]
                 return
         finding.evidence.append(evidence)
+
+    def add_key(self, key, offset):
+        """A key or certificate whose size was read: kept for the reports, and as evidence for its algorithm."""
+        entry = self.keys.setdefault(key, [0, offset])
+        entry[0] += 1
+        self.add(key.algorithm, Evidence(f"{key.kind}: {key.label}", "key-size", "high", [offset], 1))
 
     def filtered(self, min_confidence="low", signing=None):
         """Findings at or above `min_confidence`; `signing` True/False keeps only / drops code signatures."""
@@ -185,7 +192,7 @@ def _pem_material(block_type):
 
 def scan_pem(data, result, base=0):
     """Decode complete PEM blocks: count keys/certificates and the algorithms named inside them."""
-    counts = {}
+    counts, found = {}, []
 
     def count(algorithm, label, offset):
         entry = counts.setdefault((algorithm, label), [0, base + offset])
@@ -207,8 +214,23 @@ def scan_pem(data, result, base=0):
         for algorithm, name in sig.SSH_KEY_TYPES:
             if name in decoded:
                 count(algorithm, f"{kind} (decoded): {name.decode()}", m.start())
+        found += [(key, base + m.start()) for key in keys.describe(decoded, block_type)]
     for (algorithm, label), (n, first) in counts.items():
         result.add(algorithm, Evidence(label, "pem", "high", [first], n))
+    for key, offset in found:
+        result.add_key(key, offset)
+
+
+_DER_MATERIAL = {keys.CERTIFICATE: ("X.509 certificate", "DER certificate"),
+                 keys.PUBLIC: ("Embedded public key", "DER public key")}
+
+
+def scan_der_file(data, result):
+    """A file that is one DER certificate or public key (.der, .cer, .crt in binary form)."""
+    for key in keys.describe(data):
+        material, label = _DER_MATERIAL[key.kind]
+        result.add(material, Evidence(label, "der", "high", [0], 1))
+        result.add_key(key, 0)
 
 
 # signify / OpenWrt usign / minisign: base64 of "Ed" (minisign prehashed: "ED") + 8-byte key id + a 32-byte
@@ -237,6 +259,8 @@ def scan_signify(data, result, base=0):
         if "public key" in label:
             result.add("Embedded public key", Evidence(label, "key-material", "high", offsets[:MAX_OFFSETS],
                                                        len(offsets)))
+            for offset in offsets:
+                result.add_key(keys.Key(keys.PUBLIC, "Ed25519", 256), offset)
 
 
 _TEXT_BYTES = bytes(range(32, 127)) + b"\t\n\r"
@@ -422,7 +446,7 @@ def _scan_blob(result, data, ctx):
     first = ctx.seen.setdefault(result.sha256, result)
     if first is not result:  # same content seen before (hard links, duplicated libraries)
         result.duplicate_of = first.display
-        result.findings, result.libraries = first.findings, first.libraries
+        result.findings, result.libraries, result.keys = first.findings, first.libraries, first.keys
         return
 
     regions = []
@@ -442,6 +466,8 @@ def _scan_blob(result, data, ctx):
         scan_bytes(data, result, text=text)
     if signature:
         scan_code_signature(data[signature[0]:signature[1]], signature[0], result)
+    if not regions and keys.is_der_file(data):
+        scan_der_file(data, result)
 
     if result.depth == 0:
         result.firmware = firmware_metadata(data)

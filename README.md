@@ -88,11 +88,26 @@ Safety: nothing is written to disk. A shared unpack budget protects against arch
 | API and protocol names | OpenSSL, mbed TLS, wolfSSL, libsodium, Go `crypto/*`, Java/.NET, SSH (including exact key-exchange names such as `diffie-hellman-group14-sha1`), the Linux kernel crypto API, Windows CNG (UTF-16) |
 | Post-quantum algorithms | ML-KEM, ML-DSA, SLH-DSA, Falcon, NTRU Prime (`sntrup761`), HQC/FrodoKEM/McEliece, LMS/XMSS |
 | Post-quantum algorithms by their constants | ML-KEM and ML-DSA NTT tables (FIPS 203, FIPS 204) as printed in the standards (OpenSSL 3.5, BoringSSL, Go) and in Montgomery form (pq-crystals reference, liboqs, PQClean): found even when names, symbols and OIDs are stripped, which is what proving a migration in a shipped binary needs |
-| Keys and certificates | only **complete** PEM blocks that decode; the algorithm is taken from the content. A lone `-----BEGIN ... KEY-----` header is usually a parser template, not a key. Also signify/usign keys (Ed25519) |
+| Keys and certificates | only **complete** PEM blocks that decode, and files that are one DER certificate or public key; the algorithm **and the key size** are read from the key itself (see below). A lone `-----BEGIN ... KEY-----` header is usually a parser template, not a key. Also signify/usign keys (Ed25519) |
 | Libraries and versions | `OpenSSL 1.1.1n 15 Mar 2022`, `libmbedcrypto.so.16`, Dropbear |
 | File signatures | PE Authenticode is parsed separately: "what the file is signed with" ≠ "what the program uses" |
 
 In text files (scripts, JS, configs), algorithm names count as low-confidence **mentions** and are hidden by default, and library names (for example in package lists) are ignored. Keys and certificates in text files are always reported.
+
+### Key sizes
+
+A small ASN.1 reader takes every key and certificate apart and reports what it holds: `RSA-2048`, `ECC P-384`, `DH-3072`, `Ed25519`, `ML-KEM-768`.
+
+| Read | From |
+|---|---|
+| RSA modulus size | X.509 certificates, public keys (SubjectPublicKeyInfo, PKCS #1), private keys (PKCS #1, PKCS #8) |
+| Elliptic curve | P-256, P-384, P-521, secp256k1, Brainpool P256/384/512, FRP256v1, P-192, P-224, explicit parameters; also from SEC 1 private keys |
+| Fixed-size and post-quantum keys | Ed25519, X25519, Ed448, X448; ML-KEM-512/768/1024, ML-DSA-44/65/87, SLH-DSA parameter sets; GOST R 34.10-2001/2012 |
+| Group size | DH and DSA keys and parameters |
+
+Sizes appear in every output: a `KEYS` line per file, a summary line, a table in the HTML report, CycloneDX `relatedCryptoMaterialProperties.size`, and evidence such as `certificate: RSA-2048`, so `pqscan diff` shows a key that changed size. The input is untrusted: every length is checked against the buffer, indefinite lengths are refused, and malformed DER yields no key instead of an error. Private keys are read for their size only.
+
+On the OpenWrt 25.12.5 image for the TP-Link Archer C7, the 121 root certificates are RSA-4096 (58), ECC P-384 (35), RSA-2048 (24), ECC P-256 (3) and ECC P-521 (1); the apk package-signing key is ECC P-256. The sizes match the `cryptography` package on every certificate.
 
 ### Constants built by machine instructions
 
@@ -128,6 +143,8 @@ On the OpenWrt samples (23.05 and 25.12, six CPUs), the same programs report the
 
 On the OpenWrt 25.12.5 image for the TP-Link Archer C7, SSH (X25519, Ed25519, ChaCha20), package signing (Ed25519), MD5 and SHA-1 all fall into "not agreed".
 
+Keys and certificates are judged by their size, so they get a definite answer: RSA from 3000 bits is recommended, RSA-2048 is legacy and expired since the end of 2025, RSA under 1900 bits is not agreed; DH groups the same way from 3072 and 2048 bits; curves without a name of their own are recommended only on Brainpool and FRP256v1. RSA or DH found in a library's code keeps "depends on key size": code has no single size. On the same image, 24 of the 121 root certificates are RSA-2048: "legacy, expired".
+
 ## Risk categories
 
 - **!! quantum-vulnerable**: RSA, ECDSA, ECDH, DH, DSA, Ed25519/X25519, all elliptic curves. Broken by Shor's algorithm.
@@ -152,7 +169,7 @@ On the OpenWrt 25.12.5 image for the TP-Link Archer C7, SSH (X25519, Ed25519, Ch
 | OpenSSL GOST engine 3.0.1 (Debian) for amd64, arm64 and s390x | Kuznyechik/Streebog, Magma and GOST R 34.10 recognised by their tables and curve parameters. The standard GOST names alone count only as mentions: OpenSSL's own libcrypto lists them in its OID table without implementing GOST |
 | Vendor firmware: AVM FRITZ!OS 8.25 (FRITZ!Box 7590), MikroTik RouterOS 7.24.5 (arm64 `.npk`), Turris OS medkit (Omnia) | all unpacked: 15,637, 575 and 9,426 items. ML-KEM found by its NTT tables in MikroTik's own `libucrypto.so` (and `mlkem768x25519-sha256` in its SSH) and in OpenSSH 10 on Turris. Two zstd streams in the Turris image need `pip install zstandard` |
 
-117 tests: constant values checked against the standards (DES with known-answer vectors and all 512 words of the tables published in mbed TLS and OpenSSL; Kuznyechik and Magma with the RFC 7801, RFC 8891 and GOST R 34.13-2015 vectors); every unpack format; a built-in SquashFS image generator for edge cases (fragments, sparse and incompressible blocks, metadata crossing block boundaries); archive bombs, damaged and garbage input; no false positives; version comparison; JSON, HTML and PDF reports, including hostile strings in the HTML and a page that prints whole (the PDF test uses a real browser when one is installed); instruction decoding for every CPU on synthetic ELF files and raw images (the test assemblers are checked against the `capstone` disassembler when it is installed); real firmware images (when present in `samples/`).
+134 tests: constant values checked against the standards (DES with known-answer vectors and all 512 words of the tables published in mbed TLS and OpenSSL; Kuznyechik and Magma with the RFC 7801, RFC 8891 and GOST R 34.13-2015 vectors); every unpack format; a built-in SquashFS image generator for edge cases (fragments, sparse and incompressible blocks, metadata crossing block boundaries); archive bombs, damaged and garbage input; no false positives; version comparison; key sizes from every key and certificate form, checked against the `cryptography` package when it is installed, and malformed DER that must never raise; JSON, HTML and PDF reports, including hostile strings in the HTML and a page that prints whole (the PDF test uses a real browser when one is installed); instruction decoding for every CPU on synthetic ELF files and raw images (the test assemblers are checked against the `capstone` disassembler when it is installed); real firmware images (when present in `samples/`).
 
 ### Firmware samples
 
@@ -191,10 +208,11 @@ for a in amd64 arm64 armhf ppc64el riscv64 s390x; do curl -LO https://deb.debian
 curl -LO https://deb.debian.org/debian/pool/main/libe/libengine-gost-openssl/libengine-gost-openssl_3.0.1-2_s390x.deb
 ```
 
-## Known limitations (v0.7)
+## Known limitations (v0.8)
 
 - **Constants built by instructions** are not rebuilt when the compiler moves the first half to another register before adding the second (PowerPC compilers sometimes park a partial sum in LR or CTR), for 64-bit constants assembled with shifts on MIPS64, PowerPC64 and RISC-V64 (their 32-bit halves are still found), in MIPS16/microMIPS code, or on other CPUs (Xtensa, ARC...). On x86 an immediate is stored whole, so only the byte search applies, and ChaCha20's constants as four separate immediates are not matched there yet.
 - **Not supported:** UBIFS (a UBI volume holding UBIFS is scanned as raw bytes, so compressed files inside are missed), JFFS2, ext2/3/4, CramFS, FIT (device tree), SquashFS 3.x and vendor-modified SquashFS, disk images with partitions (GPT, FAT), and encrypted firmware. Encrypted images are only flagged. A raw kernel inside an unsupported partition is still decoded, but as part of the whole image.
 - AES key size cannot be determined from AES constants.
+- Key sizes come from keys and certificates only. RSA implemented in a library has no single size. OpenSSH-format public keys (`ssh-rsa AAAA...`), keys stored as raw numbers inside programs, and encrypted private keys are found but not sized.
 - Throughput is about 6 MB/s of unpacked data (pure Python, hundreds of `find` passes). A product needs single-pass matching (Aho-Corasick / Hyperscan / Rust).
 - Signatures are parsed only for PE (Authenticode). Mach-O and ELF signatures, and signatures of firmware images themselves, are not yet supported.

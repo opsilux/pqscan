@@ -67,8 +67,18 @@ def print_file(r, min_confidence, out, title=None, indent=""):
     if r.libraries:
         libs = ", ".join(f"{k} ({v})" if v else k for k, v in r.libraries.items())
         print(f"{indent}  i  LIBRARIES: {libs}", file=out)
+    if r.keys:
+        print(f"{indent}  k  KEYS: {_keys_line(r.keys)}", file=out)
     for f in signing:
         print(f"{indent}  #  SIGNED WITH: {f.algorithm.name} [{f.algorithm.risk}] -> {f.algorithm.note}", file=out)
+
+
+def _keys_line(found):
+    """'RSA-4096 certificate x58, ECC P-256 public key' from keys.Key -> [count, offset]."""
+    groups = Counter()
+    for key, (n, _) in found.items():
+        groups[f"{key.label} {key.kind}"] += n
+    return ", ".join(f"{name} x{n}" if n > 1 else name for name, n in groups.most_common())
 
 
 def print_container(results, min_confidence, details, out):
@@ -205,8 +215,8 @@ def print_diff(d, out):
         print(f"   still in use: {', '.join(r.vulnerable_remaining)}", file=out)
 
 
-def print_policy(rulebook, counts, out):
-    """The algorithms found, grouped by what the rulebook says about them."""
+def print_policy(rulebook, counts, out, sized=None):
+    """The algorithms found, grouped by what the rulebook says about them; then the keys, judged by their size."""
     print(f"\n--- {rulebook.title}:", file=out)
     groups = policy.summarise(rulebook, counts)
     if not groups:
@@ -215,6 +225,12 @@ def print_policy(rulebook, counts, out):
         print(f"   {status.upper()}", file=out)
         for name, n, note in entries:
             print(f"      {name:<32} {n:>4} item{'s' if n != 1 else ' '}  {note}".rstrip(), file=out)
+    key_groups = policy.summarise_keys(rulebook, sized or {})
+    if key_groups:
+        print("   KEYS AND CERTIFICATES, BY SIZE", file=out)
+        for status, entries in key_groups:
+            for label, n, note in entries:
+                print(f"      {label:<32} {n:>4}       {status}{'; ' + note if note else ''}", file=out)
 
 
 def _add_scan_options(parser):
@@ -341,8 +357,13 @@ def main(argv=None):
           f"{len(signed_vulnerable)} are signed with a quantum-vulnerable signature", file=out)
     if algos:
         print("--- algorithms (items): " + ", ".join(f"{a} x{n}" for a, n in algos.most_common()), file=out)
+    sized = report.key_counts(scans)
+    if sized:
+        print("--- keys and certificates (by size): "
+              + ", ".join(f"{label} x{n}" for label, (_, n) in sorted(sized.items(), key=lambda kv: -kv[1][1])),
+              file=out)
     if args.policy:
-        print_policy(policy.POLICIES[args.policy], algos, out)
+        print_policy(policy.POLICIES[args.policy], algos, out, sized)
 
     if args.cbom:
         with open(args.cbom, "w", encoding="utf-8") as fh:

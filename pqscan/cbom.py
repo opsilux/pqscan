@@ -3,7 +3,7 @@
 import uuid
 from datetime import datetime, timezone
 
-from . import __version__
+from . import __version__, keys
 
 
 def _crypto_component(ref, finding, path):
@@ -36,6 +36,28 @@ def _crypto_component(ref, finding, path):
             *[{"name": "pqscan:context", "value": context} for context in finding.contexts],
         ],
     }
+
+
+_MATERIAL = {keys.PUBLIC: "public-key", keys.PRIVATE: "private-key", keys.PARAMETERS: "other"}
+
+
+def _key_component(ref, key, count, offset, path):
+    """A key or certificate whose size was read: 'RSA-2048 certificate', 'ECC P-256 public key'."""
+    if key.kind == keys.CERTIFICATE:
+        crypto = {"assetType": "certificate", "certificateProperties": {"certificateFormat": "X.509"}}
+    else:
+        material = {"type": _MATERIAL[key.kind]}
+        if key.size:
+            material["size"] = key.size
+        crypto = {"assetType": "related-crypto-material", "relatedCryptoMaterialProperties": material}
+    props = [{"name": "pqscan:key-algorithm", "value": key.algorithm}, {"name": "pqscan:count", "value": str(count)}]
+    if key.size:
+        props.append({"name": "pqscan:key-size", "value": str(key.size)})
+    if key.detail:
+        props.append({"name": "pqscan:key-parameters", "value": key.detail})
+    return {"type": "cryptographic-asset", "bom-ref": ref, "name": f"{key.label} {key.kind}",
+            "cryptoProperties": crypto, "evidence": {"occurrences": [{"location": path, "offset": offset}]},
+            "properties": props}
 
 
 def _file_component(ref, r):
@@ -79,6 +101,10 @@ def build_cbom(scans, min_confidence="low"):
             for k, finding in enumerate(findings):
                 ref = f"{file_ref}-crypto-{k}"
                 components.append(_crypto_component(ref, finding, r.path))
+                refs.append(ref)
+            for k, (key, (count, offset)) in enumerate(sorted(r.keys.items(), key=lambda kv: (-kv[1][0], kv[0].label))):
+                ref = f"{file_ref}-key-{k}"
+                components.append(_key_component(ref, key, count, offset, r.path))
                 refs.append(ref)
             for k, (lib, version) in enumerate(r.libraries.items()):
                 ref = f"{file_ref}-lib-{k}"
