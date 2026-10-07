@@ -54,6 +54,17 @@ NEW_FILES = {
 }
 
 
+def mbedtls_image(soname, programs):
+    """A tar image: libmbedcrypto (RSA and ECDH functions, by its export names) and programs importing from it."""
+    from tests.fixtures import make_dynamic_elf
+    from tests.test_linkage import make_tar
+    files = {f"usr/lib/{soname}": make_dynamic_elf(soname=soname, program=False, exports=(
+        "mbedtls_rsa_gen_key", "mbedtls_rsa_pkcs1_sign", "mbedtls_ecdh_compute_shared"))}
+    for name, imports in programs.items():
+        files[f"usr/sbin/{name}"] = make_dynamic_elf(needed=(soname,), imports=imports)
+    return make_tar(files)
+
+
 def run_cli(*args):
     out, err = io.StringIO(), io.StringIO()
     with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
@@ -218,3 +229,65 @@ class TestRealOpenWrtUpgrade(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestWhoImports(unittest.TestCase):
+    """Who imports an algorithm, compared: px5g stops importing RSA, wpad is removed, hostapd is new;
+    the library still carries RSA, so only the imports show that no program uses it any more."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.dir = tempfile.mkdtemp()
+        cls.old = os.path.join(cls.dir, "old.tar")
+        cls.new = os.path.join(cls.dir, "new.tar")
+        with open(cls.old, "wb") as fh:
+            fh.write(mbedtls_image("libmbedcrypto.so.7", {
+                "px5g": ("mbedtls_rsa_gen_key", "mbedtls_ecdh_compute_shared"),
+                "wpad": ("mbedtls_rsa_pkcs1_sign",)}))
+        with open(cls.new, "wb") as fh:
+            fh.write(mbedtls_image("libmbedcrypto.so.16", {
+                "px5g": ("mbedtls_ecdh_compute_shared",),
+                "hostapd": ("mbedtls_ecdh_compute_shared", "printf")}))  # not a byte-for-byte copy of px5g
+        cls.d = compare_files(cls.old, cls.new)
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.dir, ignore_errors=True)
+
+    def test_imports_compared(self):
+        by = {i.algorithm.name: i for i in self.d.imports}
+        rsa, ecdh = by["RSA"], by["ECDH"]
+        self.assertEqual((rsa.status, rsa.old_users, rsa.new_users), ("gone", ["/usr/sbin/px5g", "/usr/sbin/wpad"], []))
+        self.assertEqual(rsa.changes, [("/usr/sbin/px5g", "stopped"), ("/usr/sbin/wpad", "gone")])
+        self.assertEqual((ecdh.status, ecdh.changes), ("kept", [("/usr/sbin/hostapd", "new")]))  # same library
+        self.assertEqual(self.d.new.items["/usr/sbin/px5g"].imports, {"ECDH": frozenset({"libmbedcrypto.so"})})
+
+    def test_readiness(self):
+        r = self.d.readiness
+        self.assertIn("RSA", [a.algorithm.name for a in self.d.algorithms if a.new_files])  # still in the library
+        self.assertEqual((r.verdict, r.no_longer_imported, r.newly_imported, r.vulnerable_removed),
+                         ("progress", ["RSA"], [], []))
+
+    def test_first_import_is_a_regression(self):
+        back = compare_files(self.new, self.old)
+        self.assertEqual((back.readiness.verdict, back.readiness.newly_imported), ("regression", ["RSA"]))
+
+    def test_cli_and_json(self):
+        code, text, _ = run_cli("diff", self.old, self.new)
+        self.assertEqual(code, 0)
+        self.assertIn("WHO IMPORTS IT", text)
+        self.assertRegex(text, r"- RSA +2 -> 0 +no file imports it any more; still in the code of 1 file")
+        self.assertIn("- /usr/sbin/px5g  (stopped importing it)", text)
+        self.assertIn("- /usr/sbin/wpad  (file removed)", text)
+        self.assertIn("+ /usr/sbin/hostapd  (new file)", text)
+        self.assertIn("quantum-vulnerable algorithms no file imports any more: RSA", text)
+        report = json.loads(run_cli("diff", self.old, self.new, "--json", "-")[1])
+        self.assertEqual(report["readiness"]["vulnerable_no_longer_imported"], ["RSA"])
+        rsa = next(i for i in report["imports"] if i["algorithm"] == "RSA")
+        self.assertEqual(rsa["changes"], [{"file": "/usr/sbin/px5g", "change": "stopped"},
+                                          {"file": "/usr/sbin/wpad", "change": "gone"}])
+
+    def test_library_name(self):
+        self.assertEqual([diff.library_name(n) for n in ("/usr/lib/libmbedcrypto.so.3.6.6", "libssl.so.3",
+                                                         "libcrypto-1_1.dll", "a.bin!/lib/libc.so")],
+                         ["libmbedcrypto.so", "libssl.so", "libcrypto-1_1.dll", "libc.so"])

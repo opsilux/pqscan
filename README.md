@@ -60,6 +60,22 @@ POST-QUANTUM READINESS: progress; still quantum-vulnerable
    items using quantum-vulnerable crypto: 8 -> 9
 ```
 
+The comparison also covers who uses the cryptography. For every algorithm it lists the files that import it in each version and what changed: a program stopped or started importing it, a file was removed or is new, or the library it comes from changed (libraries are compared without their version numbers). If no file imports a quantum-vulnerable algorithm any more, the readiness verdict counts it as progress, even when a library still carries the code. A first import of one counts as regression. The same OpenWrt releases:
+
+```
+WHO IMPORTS IT (files importing each algorithm: old -> new)
+  !! QUANTUM-VULNERABLE
+     ECC (generic)                    3 -> 2
+                                              - /usr/lib/libmbedtls.so.3.6.6  (stopped importing it)
+     RSA                              2 -> 2
+  !  CLASSICALLY WEAK
+   - RC4                              1 -> 0    no file imports it any more
+                                              - /usr/sbin/wpad  (stopped importing it)
+   - SHA-1                            2 -> 0    no file imports it any more; still in the code of 5 files
+```
+
+In the JSON these are `imports`, plus `vulnerable_no_longer_imported` and `vulnerable_newly_imported` under `readiness`.
+
 ## Unpacking
 
 The scanner finds and unpacks nested formats anywhere in a file, recursively: firmware image → kernel and filesystem → files → archives inside files.

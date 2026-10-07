@@ -288,6 +288,28 @@ def print_diff(d, out):
             print(f"   {lib:<20} - {', '.join(gone) or '(none)'}", file=out)
             print(f"   {'':<20} + {', '.join(new) or '(none)'}", file=out)
 
+    if d.imports:
+        print("\nWHO IMPORTS IT (files importing each algorithm: old -> new)", file=out)
+        found = {a.algorithm.name: a.new_files for a in d.algorithms}
+        words = {"stopped": "stopped importing it", "started": "started importing it", "gone": "file removed",
+                 "new": "new file"}
+        for risk in sig.RISK_ORDER:
+            group = [i for i in d.imports if i.algorithm.risk == risk]
+            if not group:
+                continue
+            print(f"  {RISK_HEADERS[risk]}", file=out)
+            for i in group:
+                note = ""
+                if i.status == "gone":
+                    left = found.get(i.algorithm.name) or []
+                    note = "  no file imports it any more" + (
+                        f"; still in the code of {len(left)} file{'s' if len(left) != 1 else ''}" if left else "")
+                print(f"   {marks[i.status]} {i.algorithm.name:<30} {len(i.old_users):>3} -> {len(i.new_users):<3}"
+                      f"{note}".rstrip(), file=out)
+                for key, what in i.changes:
+                    sign = "-" if what in ("stopped", "gone") else "+" if what in ("started", "new") else "~"
+                    print(f"   {'':<43}{sign} {key}  ({words.get(what, what)})", file=out)
+
     print(f"\nFILES WITH CRYPTOGRAPHY CHANGES: {len(d.files)}", file=out)
     for f in d.files:
         if f.status == "renamed":
@@ -314,7 +336,9 @@ def print_diff(d, out):
     for text, names in (("+ post-quantum algorithms added", r.post_quantum_added),
                         ("- post-quantum algorithms removed", r.post_quantum_removed),
                         ("- quantum-vulnerable algorithms removed", r.vulnerable_removed),
-                        ("+ quantum-vulnerable algorithms added", r.vulnerable_added)):
+                        ("- quantum-vulnerable algorithms no file imports any more", r.no_longer_imported),
+                        ("+ quantum-vulnerable algorithms added", r.vulnerable_added),
+                        ("+ quantum-vulnerable algorithms imported for the first time", r.newly_imported)):
         if names:
             print(f"   {text}: {', '.join(names)}", file=out)
     print(f"   items using quantum-vulnerable crypto: {r.vulnerable_items[0]} -> {r.vulnerable_items[1]}", file=out)

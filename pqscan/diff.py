@@ -3,12 +3,15 @@
 Answers the migration question: what did the new release add, what did it drop, and did the
 post-quantum picture move? Files are matched by their path inside the image, so the offsets of
 containers (which shift between releases) and version numbers in file names do not matter.
+Who uses the cryptography is compared too: which files import an algorithm, and from which library,
+so a release in which no program imports RSA any more shows as such even if a library still carries it.
 """
 
 import os
 import re
 from dataclasses import dataclass, field
 
+from . import linkage
 from . import signatures as sig
 
 # 'squashfs@0x23af40/usr/lib/x' -> '/usr/lib/x' and 'lzma@0x200' -> 'lzma': offsets move between releases.
@@ -40,10 +43,11 @@ class Item:
     sha256: str
     algorithms: dict   # algorithm name -> frozenset of identifier evidence (names, OIDs, keys)
     libraries: dict
+    imports: dict = field(default_factory=dict)  # algorithm name -> frozenset of the libraries it is imported from
 
     @property
     def has_crypto(self):
-        return bool(self.algorithms or self.libraries)
+        return bool(self.algorithms or self.libraries or self.imports)
 
     @property
     def shown(self):
@@ -71,10 +75,18 @@ def _identifiers(finding, floor):
                      if e.kind != "constant" and sig.CONFIDENCE_ORDER.index(e.confidence) >= floor)
 
 
+def library_name(name):
+    """A library as the comparison names it: its file name without the version (libmbedcrypto.so.3.6.6 -> .so)."""
+    return re.sub(r"(\.so)(\.\d+)+$", r"\1", name.rsplit("/", 1)[-1].rsplit("!", 1)[-1])
+
+
 def build_side(root, scans, min_confidence="medium"):
     """`root`: the file or folder given for this version; `scans`: scan_path() results of its files."""
     side = Side(root)
     floor = sig.CONFIDENCE_ORDER.index(min_confidence)
+    everything = [r for results in scans for r in results]
+    linkage.link(everything)  # files given one by one, or found in a folder, link to each other
+    keys = {}
     for results in scans:
         top = results[0]
         rel = "" if top.path == root else os.path.relpath(top.path, root).replace(os.sep, "/")
@@ -92,6 +104,15 @@ def build_side(root, scans, min_confidence="medium"):
             side.items[key] = Item(key, r.label or "", r.sha256,
                                    {f.algorithm.name: _identifiers(f, floor) for f in r.filtered(min_confidence)},
                                    dict(r.libraries))
+            keys[id(r)] = key
+    for r in everything:
+        imports = {}
+        for link_ in getattr(r, "uses", None) or ():
+            if link_.api in sig.ALGORITHMS:
+                provider = keys.get(id(link_.library)) if link_.library is not None else None
+                imports.setdefault(link_.api, set()).add(library_name(provider or link_.name or "?"))
+        if imports and id(r) in keys:
+            side.items[keys[id(r)]].imports = {name: frozenset(libs) for name, libs in imports.items()}
     return side
 
 
@@ -135,6 +156,22 @@ class AlgorithmChange:
 
 
 @dataclass
+class ImportChange:
+    """Who imports one algorithm, in both versions. Files are named by their key in NEW when both have them."""
+    algorithm: sig.Algorithm
+    old_users: list      # files that import it in OLD
+    new_users: list      # files that import it in NEW
+    changes: list        # (file, what): "stopped", "started", "gone" (file removed), "new" (new file),
+                         # or "from a -> b" when the library it is imported from changed
+
+    @property
+    def status(self):
+        if not self.old_users:
+            return "new"
+        return "gone" if not self.new_users else "kept"
+
+
+@dataclass
 class Readiness:
     verdict: str                 # "progress", "regression", "mixed" or "no change"
     post_quantum_added: list
@@ -143,6 +180,8 @@ class Readiness:
     vulnerable_removed: list
     vulnerable_remaining: list
     vulnerable_items: tuple      # (old, new): items using quantum-vulnerable crypto
+    no_longer_imported: list = field(default_factory=list)  # quantum-vulnerable, imported in OLD, by no file in NEW
+    newly_imported: list = field(default_factory=list)      # quantum-vulnerable, imported by no file in OLD
 
 
 @dataclass
@@ -154,6 +193,7 @@ class Diff:
     files: list          # FileChange, only files whose cryptography changed
     unchanged: int       # files with cryptography that did not change
     readiness: Readiness
+    imports: list = field(default_factory=list)  # ImportChange, worst risk first
 
 
 # Fallbacks for items whose location changed, tried in order; a match must be unambiguous on both sides.
@@ -222,9 +262,32 @@ def _vulnerable_items(side):
                       for a in item.algorithms))
 
 
+def _imports(old, new, pairs):
+    """ImportChange for every algorithm some file imports in either version."""
+    renamed = {a.key: b.key for a, b in pairs if a and b}
+    gone = {a.key for a, b in pairs if b is None}
+    added = {b.key for a, b in pairs if a is None}
+    names = {name for side in (old, new) for item in side.items.values() for name in item.imports}
+    changes = []
+    for name in sorted(names, key=_risk_then_name):
+        was = {renamed.get(i.key, i.key): i.imports[name] for i in old.items.values() if name in i.imports}
+        now = {i.key: i.imports[name] for i in new.items.values() if name in i.imports}
+        listed = []
+        for key in sorted(was.keys() | now.keys()):
+            if key not in now:
+                listed.append((key, "gone" if key in gone else "stopped"))
+            elif key not in was:
+                listed.append((key, "new" if key in added else "started"))
+            elif was[key] != now[key]:
+                listed.append((key, f"from {', '.join(sorted(was[key]))} -> {', '.join(sorted(now[key]))}"))
+        changes.append(ImportChange(sig.ALGORITHMS[name], sorted(was), sorted(now), listed))
+    return changes
+
+
 def compare(old, new):
     files, unchanged = [], 0
-    for a, b in pair_items(old.items, new.items):
+    pairs = pair_items(old.items, new.items)
+    for a, b in pairs:
         if not (a and a.has_crypto) and not (b and b.has_crypto):
             continue
         change = _file_change(a, b)
@@ -263,13 +326,20 @@ def compare(old, new):
 
     pq_added, pq_removed = names("new", post_quantum), names("gone", post_quantum)
     vuln_added, vuln_removed = names("new", vulnerable), names("gone", vulnerable)
-    improved, worsened = bool(pq_added or vuln_removed), bool(pq_removed or vuln_added)
+    imports = _imports(old, new, pairs)
+    # an algorithm gone altogether is already counted above; these are the ones still there, used or not
+    unused = [i.algorithm.name for i in imports
+              if i.status == "gone" and vulnerable(i.algorithm) and i.algorithm.name not in vuln_removed]
+    first_use = [i.algorithm.name for i in imports
+                 if i.status == "new" and vulnerable(i.algorithm) and i.algorithm.name not in vuln_added]
+    improved = bool(pq_added or vuln_removed or unused)
+    worsened = bool(pq_removed or vuln_added or first_use)
     verdict = {(True, False): "progress", (False, True): "regression", (True, True): "mixed"}.get(
         (improved, worsened), "no change")
     readiness = Readiness(verdict, pq_added, pq_removed, vuln_added, vuln_removed,
                           [a.algorithm.name for a in algorithms if a.new_files and vulnerable(a.algorithm)],
-                          (_vulnerable_items(old), _vulnerable_items(new)))
-    return Diff(old, new, algorithms, libraries, files, unchanged, readiness)
+                          (_vulnerable_items(old), _vulnerable_items(new)), unused, first_use)
+    return Diff(old, new, algorithms, libraries, files, unchanged, readiness, imports)
 
 
 # ---------------------------------------------------------------- JSON
@@ -294,7 +364,13 @@ def to_json(d):
             "vulnerable_remaining": d.readiness.vulnerable_remaining,
             "items_using_vulnerable_crypto": {"old": d.readiness.vulnerable_items[0],
                                               "new": d.readiness.vulnerable_items[1]},
+            "vulnerable_no_longer_imported": d.readiness.no_longer_imported,
+            "vulnerable_newly_imported": d.readiness.newly_imported,
         },
+        "imports": [{"algorithm": i.algorithm.name, "risk": i.algorithm.risk, "status": i.status,
+                     "old_files": i.old_users, "new_files": i.new_users,
+                     "changes": [{"file": key, "change": what} for key, what in i.changes]}
+                    for i in d.imports],
         "algorithms": [{"name": a.algorithm.name, "risk": a.algorithm.risk, "status": a.status,
                         "old_files": a.old_files, "new_files": a.new_files,
                         "evidence_added": a.evidence_added, "evidence_removed": a.evidence_removed}
