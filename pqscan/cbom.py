@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from . import __version__, keys
 
 
-def _crypto_component(ref, finding, path):
+def _crypto_component(ref, finding, path, links=()):
     alg = finding.algorithm
     if alg.asset_type == "algorithm":
         props = {"primitive": alg.primitive}
@@ -34,8 +34,21 @@ def _crypto_component(ref, finding, path):
             {"name": "pqscan:confidence", "value": finding.confidence},
             *([{"name": "pqscan:recommendation", "value": alg.note}] if alg.note else []),
             *[{"name": "pqscan:context", "value": context} for context in finding.contexts],
+            *[{"name": name, "value": value} for name, value in links],
         ],
     }
+
+
+def _where(result):
+    return result.inner or result.path
+
+
+def _links(r, algorithm):
+    """Which libraries a file imports `algorithm` from, and which files import it from this one."""
+    found = [("pqscan:imported-from", _where(link.library) if link.library is not None else link.name)
+             for link in r.uses if link.api == algorithm]
+    found += [("pqscan:imported-by", _where(link.user)) for link in r.used_by if link.api == algorithm]
+    return list(dict.fromkeys(found))
 
 
 _MATERIAL = {keys.PUBLIC: "public-key", keys.PRIVATE: "private-key", keys.PARAMETERS: "other"}
@@ -74,33 +87,40 @@ def build_cbom(scans, min_confidence="low"):
     """`scans`: one list per input file, as returned by scanner.scan_path (input first, then members).
 
     Every input becomes a file component; unpacked members only when crypto or a library was found
-    in them, so a 1,000-file firmware yields a CBOM of the files that matter.
+    in them, or when they import cryptography from another file or provide it, so a 1,000-file firmware
+    yields a CBOM of the files that matter. A file that imports cryptography depends on the library file.
     """
     components, dependencies = [], []
-    n = 0
+    file_refs = {}  # id(FileResult) -> bom-ref of its file component
     for results in scans:
         top = results[0]
         if top.error or not top.sha256:
             continue
-        top_ref = f"file-{n}"
-        n += 1
+        for r in results:
+            if r is top or r.filtered(min_confidence) or r.libraries or r.uses or r.used_by:
+                file_refs[id(r)] = f"file-{len(file_refs)}"
+    for results in scans:
+        top = results[0]
+        if id(top) not in file_refs:
+            continue
+        top_ref = file_refs[id(top)]
         components.append(_file_component(top_ref, top))
         top_depends = []
         for r in results:
+            file_ref = file_refs.get(id(r))
+            if file_ref is None:
+                continue
             findings = r.filtered(min_confidence)
             if r is top:
-                file_ref, refs = top_ref, top_depends
-            elif findings or r.libraries:
-                file_ref, refs = f"file-{n}", []
-                n += 1
+                refs = top_depends
+            else:
+                refs = []
                 components.append(_file_component(file_ref, r))
                 top_depends.append(file_ref)
                 dependencies.append({"ref": file_ref, "dependsOn": refs})
-            else:
-                continue
             for k, finding in enumerate(findings):
                 ref = f"{file_ref}-crypto-{k}"
-                components.append(_crypto_component(ref, finding, r.path))
+                components.append(_crypto_component(ref, finding, r.path, _links(r, finding.algorithm.name)))
                 refs.append(ref)
             for k, (key, (count, offset)) in enumerate(sorted(r.keys.items(), key=lambda kv: (-kv[1][0], kv[0].label))):
                 ref = f"{file_ref}-key-{k}"
@@ -110,6 +130,10 @@ def build_cbom(scans, min_confidence="low"):
                 ref = f"{file_ref}-lib-{k}"
                 components.append({"type": "library", "bom-ref": ref, "name": lib, "description": version})
                 refs.append(ref)
+            for link in r.uses:
+                library = file_refs.get(id(link.library)) if link.library is not None else None
+                if library and library not in refs:
+                    refs.append(library)
         dependencies.append({"ref": top_ref, "dependsOn": top_depends})
 
     return {

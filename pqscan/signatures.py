@@ -414,6 +414,199 @@ LIBRARY_PATTERNS = {
 }
 
 
+# ---------------------------------------------------------------- what imported functions are for (linkage.py)
+
+# API families: functions that take their algorithm from a key, a cipher suite or a stored hash at run time.
+# Importing one tells which library service a program uses, not which algorithm.
+PUBLIC_KEY_API = "public-key API"
+CIPHER_API = "cipher API"
+HASH_API = "hash and MAC API"
+TLS_API = "TLS"
+X509_API = "X.509 certificates"
+PASSWORD_API = "password hashing (crypt)"
+API_FAMILIES = {
+    PUBLIC_KEY_API: "signatures and key exchange: the algorithm comes from the key",
+    CIPHER_API: "the cipher is chosen at run time",
+    HASH_API: "the hash is chosen at run time",
+    TLS_API: "algorithms are negotiated with the other side",
+    X509_API: "certificates are parsed, signed and checked",
+    PASSWORD_API: "the scheme comes from the stored hash: $1$ MD5, $5$/$6$ SHA-2, $2b$ bcrypt, or DES",
+}
+
+
+def _api(target, *prefixes):
+    return [(prefix, target) for prefix in prefixes]
+
+
+def _prefix_table(entries):
+    """{prefix: target}, refusing a prefix listed twice for different targets."""
+    table = {}
+    for prefix, target in entries:
+        if table.setdefault(prefix, target) != target:
+            raise ValueError(f"API prefix {prefix!r} is listed for both {table[prefix]} and {target}")
+    return table
+
+
+# Imported function name -> algorithm (a key of ALGORITHMS) or API family. The longest prefix that matches
+# decides, so "mbedtls_ecdsa_sign" is ECDSA and "EVP_PKEY_get1_RSA" is RSA while "EVP_PKEY_sign" is the
+# public-key API. Prefixes stay specific: a library-neutral name such as "EC_" would catch unrelated code.
+API_PREFIXES = _prefix_table([
+    # OpenSSL, LibreSSL, BoringSSL (libcrypto, libssl)
+    *_api("RSA", "RSA_", "RSAPublicKey_", "RSAPrivateKey_", "d2i_RSA", "i2d_RSA", "PEM_read_RSA", "PEM_write_RSA",
+          "PEM_read_bio_RSA", "PEM_write_bio_RSA", "EVP_PKEY_get0_RSA", "EVP_PKEY_get1_RSA", "EVP_PKEY_set1_RSA",
+          "EVP_PKEY_CTX_set_rsa_", "EVP_PKEY_CTX_set0_rsa_"),
+    *_api("ECDSA", "ECDSA_", "d2i_ECDSA_SIG", "i2d_ECDSA_SIG"),
+    *_api("ECDH", "ECDH_", "EVP_PKEY_CTX_set_ecdh_"),
+    *_api("ECC (generic)", "EC_KEY_", "EC_GROUP_", "EC_POINT_", "EC_POINTs_", "EC_curve_", "EC_get_builtin_curves",
+          "d2i_EC", "i2d_EC", "o2i_ECPublicKey", "i2o_ECPublicKey", "PEM_read_bio_EC", "PEM_write_bio_EC",
+          "EVP_PKEY_get0_EC_KEY", "EVP_PKEY_get1_EC_KEY", "EVP_PKEY_set1_EC_KEY", "EVP_PKEY_CTX_set_ec_"),
+    *_api("DH", "DH_", "DHparams_", "d2i_DH", "i2d_DH", "PEM_read_bio_DH", "PEM_write_bio_DH", "EVP_PKEY_get0_DH",
+          "EVP_PKEY_get1_DH", "EVP_PKEY_set1_DH", "EVP_PKEY_CTX_set_dh_"),
+    *_api("DSA", "DSA_", "DSAparams_", "d2i_DSA", "i2d_DSA", "PEM_read_bio_DSA", "PEM_write_bio_DSA",
+          "EVP_PKEY_get0_DSA", "EVP_PKEY_get1_DSA", "EVP_PKEY_set1_DSA", "EVP_PKEY_CTX_set_dsa_"),
+    *_api("Ed25519", "ED25519_"),
+    *_api("X25519", "X25519"),
+    *_api("MD5", "MD5", "EVP_md5"),
+    *_api("SHA-1", "SHA1", "EVP_sha1"),
+    *_api("SHA-256", "SHA224", "SHA256", "EVP_sha224", "EVP_sha256"),
+    *_api("SHA-512", "SHA384", "SHA512", "EVP_sha384", "EVP_sha512"),
+    *_api("SHA-3/Keccak", "SHA3_", "EVP_sha3_", "EVP_shake"),
+    *_api("AES", "AES_", "EVP_aes_"),
+    *_api("AES-128", "EVP_aes_128_"),
+    *_api("AES-256", "EVP_aes_256_"),
+    *_api("DES/3DES", "DES_", "EVP_des_"),
+    *_api("RC4", "RC4", "EVP_rc4"),
+    *_api("Blowfish", "BF_set_key", "BF_encrypt", "BF_decrypt", "BF_ecb_encrypt", "BF_cbc_encrypt", "BF_cfb64_encrypt",
+          "BF_ofb64_encrypt", "EVP_bf_"),
+    *_api("Salsa20/ChaCha20", "EVP_chacha20", "CRYPTO_chacha_20"),
+    *_api(PUBLIC_KEY_API, "EVP_PKEY_", "EVP_Sign", "EVP_Verify", "EVP_DigestSign", "EVP_DigestVerify", "EVP_Seal",
+          "EVP_Open", "d2i_PrivateKey", "d2i_AutoPrivateKey", "d2i_PUBKEY", "i2d_PrivateKey", "i2d_PUBKEY",
+          "PEM_read_PrivateKey", "PEM_read_PUBKEY", "PEM_read_bio_PrivateKey", "PEM_read_bio_PUBKEY",
+          "PEM_write_bio_PrivateKey", "PEM_write_bio_PUBKEY"),
+    *_api(CIPHER_API, "EVP_Cipher", "EVP_CIPHER_", "EVP_Encrypt", "EVP_Decrypt", "EVP_get_cipherby"),
+    *_api(HASH_API, "EVP_Digest", "EVP_MD_", "EVP_MAC_", "EVP_get_digestby", "HMAC", "PKCS5_PBKDF2_HMAC"),
+    *_api(TLS_API, "SSL_", "SSLv23_", "SSLv3_", "TLS_", "TLSv1", "DTLS_", "DTLSv1", "OPENSSL_init_ssl"),
+    *_api(X509_API, "X509", "d2i_X509", "i2d_X509", "PEM_read_X509", "PEM_read_bio_X509", "PEM_write_X509",
+          "PEM_write_bio_X509", "PKCS7_", "d2i_PKCS7", "i2d_PKCS7", "CMS_", "OCSP_"),
+    *_api(PUBLIC_KEY_API, "PKCS12_", "OSSL_DECODER_CTX_new_for_pkey"),
+    # mbed TLS (libmbedcrypto, libmbedx509, libmbedtls) and its PSA crypto API
+    *_api("RSA", "mbedtls_rsa_"),
+    *_api("ECDSA", "mbedtls_ecdsa_"),
+    *_api("ECDH", "mbedtls_ecdh_"),
+    *_api("ECC (generic)", "mbedtls_ecp_", "mbedtls_ecjpake_"),
+    *_api("DH", "mbedtls_dhm_"),
+    *_api("MD5", "mbedtls_md5"),
+    *_api("SHA-1", "mbedtls_sha1"),
+    *_api("SHA-256", "mbedtls_sha256"),
+    *_api("SHA-512", "mbedtls_sha512"),
+    *_api("SHA-3/Keccak", "mbedtls_sha3_"),
+    *_api("AES", "mbedtls_aes_"),
+    *_api("DES/3DES", "mbedtls_des"),
+    *_api("RC4", "mbedtls_arc4_"),
+    *_api("Blowfish", "mbedtls_blowfish_"),
+    *_api("Salsa20/ChaCha20", "mbedtls_chacha20_", "mbedtls_chachapoly_"),
+    *_api(PUBLIC_KEY_API, "mbedtls_pk_", "psa_sign_", "psa_verify_", "psa_asymmetric_", "psa_raw_key_agreement",
+          "psa_key_agreement"),
+    *_api(CIPHER_API, "mbedtls_cipher_", "mbedtls_gcm_", "mbedtls_ccm_", "psa_cipher_", "psa_aead_"),
+    *_api(HASH_API, "mbedtls_md", "mbedtls_hkdf", "mbedtls_pkcs5_pbkdf2_", "psa_hash_", "psa_mac_"),
+    *_api(TLS_API, "mbedtls_ssl_"),
+    *_api(X509_API, "mbedtls_x509"),
+    # wolfSSL (wolfCrypt's wc_ functions, the TLS API and its OpenSSL compatibility layer)
+    *_api("RSA", "wc_Rsa", "wc_InitRsa", "wc_FreeRsa", "wc_MakeRsaKey", "wolfSSL_RSA_"),
+    *_api("ECDSA", "wc_ecc_sign_", "wc_ecc_verify_", "wolfSSL_ECDSA_"),
+    *_api("ECDH", "wc_ecc_shared_secret", "wolfSSL_ECDH_"),
+    *_api("ECC (generic)", "wc_ecc_", "wolfSSL_EC_"),
+    *_api("Ed25519", "wc_ed25519"),
+    *_api("X25519", "wc_curve25519"),
+    *_api("DH", "wc_Dh", "wc_InitDhKey", "wc_FreeDhKey", "wolfSSL_DH_"),
+    *_api("DSA", "wc_Dsa", "wc_InitDsaKey", "wc_FreeDsaKey", "wc_MakeDsaKey", "wolfSSL_DSA_"),
+    *_api("MD5", "wc_Md5", "wc_InitMd5"),
+    *_api("SHA-1", "wc_Sha", "wc_InitSha"),
+    *_api("SHA-256", "wc_Sha224", "wc_InitSha224", "wc_Sha256", "wc_InitSha256"),
+    *_api("SHA-512", "wc_Sha384", "wc_InitSha384", "wc_Sha512", "wc_InitSha512"),
+    *_api("SHA-3/Keccak", "wc_Sha3_", "wc_InitSha3_", "wc_Shake"),
+    *_api("AES", "wc_Aes"),
+    *_api("DES/3DES", "wc_Des"),
+    *_api("RC4", "wc_Arc4"),
+    *_api("Salsa20/ChaCha20", "wc_Chacha", "wc_ChaCha20Poly1305"),
+    *_api("ML-KEM (Kyber)", "wc_MlKem", "wc_KyberKey_"),
+    *_api("ML-DSA (Dilithium)", "wc_dilithium_", "wc_MlDsa"),
+    *_api("Falcon (FN-DSA)", "wc_falcon_"),
+    *_api("SLH-DSA (SPHINCS+)", "wc_sphincs_", "wc_SlhDsa"),
+    *_api("LMS / XMSS", "wc_LmsKey_", "wc_XmssKey_"),
+    *_api(PUBLIC_KEY_API, "wc_Signature", "wolfSSL_EVP_PKEY_"),
+    *_api(CIPHER_API, "wolfSSL_EVP_Cipher", "wolfSSL_EVP_CIPHER_", "wolfSSL_EVP_Encrypt", "wolfSSL_EVP_Decrypt"),
+    *_api(HASH_API, "wc_Hash", "wc_Hmac", "wolfSSL_EVP_Digest", "wolfSSL_EVP_MD_"),
+    *_api(TLS_API, "wolfSSL_", "wolfSSLv23_", "wolfTLS"),
+    *_api(X509_API, "wolfSSL_X509", "wc_ParseCert", "wc_InitDecodedCert"),
+    # GnuTLS, Nettle (libnettle, libhogweed) and libgcrypt
+    *_api(TLS_API, "gnutls_"),
+    *_api(PUBLIC_KEY_API, "gnutls_pubkey_", "gnutls_privkey_", "gcry_pk_"),
+    *_api(CIPHER_API, "gnutls_cipher_", "gnutls_aead_cipher_", "gcry_cipher_", "nettle_gcm_"),
+    *_api(HASH_API, "gnutls_hash", "gnutls_hmac", "gcry_md_", "gcry_mac_", "nettle_hmac_"),
+    *_api(X509_API, "gnutls_x509_", "gnutls_pkcs7_", "gnutls_ocsp_"),
+    *_api("RSA", "nettle_rsa_"),
+    *_api("ECDSA", "nettle_ecdsa_"),
+    *_api("ECC (generic)", "nettle_ecc_", "gcry_ecc_", "gcry_mpi_ec_"),
+    *_api("Ed25519", "nettle_ed25519_"),
+    *_api("X25519", "nettle_curve25519_"),
+    *_api("DSA", "nettle_dsa_"),
+    *_api("MD5", "nettle_md5_"),
+    *_api("SHA-1", "nettle_sha1_"),
+    *_api("SHA-256", "nettle_sha224_", "nettle_sha256_"),
+    *_api("SHA-512", "nettle_sha384_", "nettle_sha512_"),
+    *_api("SHA-3/Keccak", "nettle_sha3_"),
+    *_api("AES", "nettle_aes"),
+    *_api("AES-128", "nettle_aes128_"),
+    *_api("AES-256", "nettle_aes256_"),
+    *_api("DES/3DES", "nettle_des"),
+    *_api("RC4", "nettle_arcfour"),
+    *_api("Blowfish", "nettle_blowfish"),
+    *_api("Salsa20/ChaCha20", "nettle_chacha", "nettle_salsa20"),
+    # libsodium and NaCl: crypto_sign is Ed25519, crypto_box X25519, crypto_hash SHA-512, crypto_auth HMAC-SHA-512
+    *_api("Ed25519", "crypto_sign", "crypto_scalarmult_ed25519", "crypto_core_ed25519"),
+    *_api("X25519", "crypto_box", "crypto_scalarmult", "crypto_kx_"),
+    *_api("Salsa20/ChaCha20", "crypto_aead_chacha20poly1305", "crypto_aead_xchacha20poly1305", "crypto_secretbox",
+          "crypto_secretstream_", "crypto_stream"),
+    *_api("AES-256", "crypto_aead_aes256gcm"),
+    *_api("SHA-256", "crypto_hash_sha256", "crypto_auth_hmacsha256"),
+    *_api("SHA-512", "crypto_hash", "crypto_auth"),
+    # liboqs: the scheme is in the function name; OQS_KEM_new and OQS_SIG_new take it as a string at run time
+    *_api("ML-KEM (Kyber)", "OQS_KEM_ml_kem_", "OQS_KEM_kyber_"),
+    *_api("ML-DSA (Dilithium)", "OQS_SIG_ml_dsa_", "OQS_SIG_dilithium_"),
+    *_api("SLH-DSA (SPHINCS+)", "OQS_SIG_slh_dsa_", "OQS_SIG_sphincs_"),
+    *_api("Falcon (FN-DSA)", "OQS_SIG_falcon_"),
+    *_api("HQC / FrodoKEM / McEliece", "OQS_KEM_frodokem_", "OQS_KEM_hqc_", "OQS_KEM_classic_mceliece_"),
+    *_api("NTRU Prime (sntrup761)", "OQS_KEM_ntruprime_"),
+    *_api(PUBLIC_KEY_API, "OQS_KEM_", "OQS_SIG_"),
+    # hash-based signature reference code
+    *_api("LMS / XMSS", "xmss_sign", "xmssmt_sign", "lms_sign"),
+])
+
+# Whole names only: "crypt_init" belongs to cryptsetup, not to password hashing
+API_NAMES = {name: PASSWORD_API for name in (
+    "crypt", "crypt_r", "crypt_rn", "crypt_ra", "crypt_gensalt", "crypt_gensalt_r", "crypt_gensalt_rn",
+    "crypt_gensalt_ra", "crypt_checksalt", "crypt_preferred_method")}
+
+# Words that name an algorithm inside a function name the table above does not know: vendor wrappers such as
+# "ac_gen_rsa_private_key" or "AES256_Environ", C++ classes such as RsaPrivateKey. A weaker sign than a listed
+# API, so medium confidence. Ambiguous words stay out: "dsa" is also Linux's switch architecture, "dh" and "ec"
+# are too short to mean anything on their own.
+API_WORDS = {
+    "rsa": "RSA", "ecdsa": "ECDSA", "ecdh": "ECDH", "ed25519": "Ed25519", "x25519": "X25519", "curve25519": "X25519",
+    "md5": "MD5", "sha1": "SHA-1", "sha224": "SHA-256", "sha256": "SHA-256", "sha384": "SHA-512", "sha512": "SHA-512",
+    "sha3": "SHA-3/Keccak", "aes": "AES", "aes128": "AES-128", "aes192": "AES", "aes256": "AES-256",
+    "rijndael": "AES", "des": "DES/3DES", "des3": "DES/3DES", "tdes": "DES/3DES", "tripledes": "DES/3DES",
+    "rc4": "RC4", "arc4": "RC4", "arcfour": "RC4", "blowfish": "Blowfish", "chacha": "Salsa20/ChaCha20",
+    "chacha20": "Salsa20/ChaCha20", "salsa20": "Salsa20/ChaCha20", "mlkem": "ML-KEM (Kyber)",
+    "kyber": "ML-KEM (Kyber)", "mldsa": "ML-DSA (Dilithium)", "dilithium": "ML-DSA (Dilithium)",
+    "sphincs": "SLH-DSA (SPHINCS+)",
+}
+# Longer words that contain one of them: a SerDes (serialiser/deserialiser) is a chip's high-speed link, and
+# arc4random() and its locks belong to a random number generator, whatever cipher once gave it its name.
+API_WORD_EXCEPTIONS = ("serdes", "arc4random", "arc4_lock", "arc4_unlock")
+
+
 # crypt() password-hashing schemes, by the "$id$" prefix that starts their hashes. When a binary carries the
 # prefix as a C string, it says why the algorithm is there (bcrypt is Blowfish, MD5-crypt is MD5): context
 # for the reader, not extra evidence.

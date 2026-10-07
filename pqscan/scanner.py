@@ -9,7 +9,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 from functools import lru_cache
 
-from . import isa, keys
+from . import isa, keys, linkage
 from . import signatures as sig
 from .unpack import Budget, BudgetExceeded, find_regions, firmware_metadata
 
@@ -55,6 +55,10 @@ class FileResult:
     firmware: str = None                           # firmware description from metadata, if any
     duplicate_of: str = None                       # identical content was already scanned at this path
     keys: dict = field(default_factory=dict)       # keys.Key -> [count, first offset]
+    linking: object = None                         # linkage.Linking: what an ELF file imports and exports
+    uses: list = field(default_factory=list)       # linkage.Link: cryptography this file imports, by library
+    used_by: list = field(default_factory=list)    # linkage.Link: files that import cryptography from this one
+    loaded_by: list = field(default_factory=list)  # linkage.Load: programs whose process loads this library
     error: str = None
 
     @property
@@ -447,6 +451,7 @@ def _scan_blob(result, data, ctx):
     if first is not result:  # same content seen before (hard links, duplicated libraries)
         result.duplicate_of = first.display
         result.findings, result.libraries, result.keys = first.findings, first.libraries, first.keys
+        result.linking = first.linking
         return
 
     regions = []
@@ -481,6 +486,10 @@ def _scan_blob(result, data, ctx):
     if not text:
         scan_code(data, result, covered)
         add_contexts(data, result)
+    if data[:4] == b"\x7fELF":
+        result.linking, imported = linkage.describe(data)
+        for algorithm, label, confidence, offsets, count in imported:
+            result.add(algorithm, Evidence(label, "import", confidence, offsets, count))
 
     for region in regions:
         count = 0
@@ -515,6 +524,7 @@ def scan_path(path, max_depth=DEFAULT_MAX_DEPTH, max_unpack=DEFAULT_MAX_UNPACK, 
         return [top]
     ctx = _Context(Budget(max_unpack), max_depth)
     _scan_blob(top, data, ctx)
+    linkage.link(ctx.results)
     return ctx.results
 
 

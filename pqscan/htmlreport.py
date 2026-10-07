@@ -16,7 +16,7 @@ import re
 from datetime import datetime
 from functools import lru_cache
 
-from . import diff
+from . import diff, linkage
 from . import signatures as sig
 
 _RISKS = [
@@ -79,6 +79,7 @@ table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:14px}
 th{padding:8px 16px 6px 0;font-weight:400;text-align:left;vertical-align:bottom;border-bottom:1px solid var(--ink)}
 td{padding:9px 16px 9px 0;vertical-align:top;color:var(--ink);border-bottom:1px solid var(--hair)}
 th:last-child,td:last-child{padding-right:0}
+tr.group td{padding-top:22px}
 .num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 code,.mono{font-family:var(--mono);font-size:12.5px;overflow-wrap:anywhere}
 .paths code{display:block}
@@ -112,7 +113,7 @@ h1{font-size:19pt}.abstract{font-size:10.5pt}h2{font-size:14pt}h2 .num{position:
 .aside{font-size:8pt}.lede{font-size:9pt}.meta dt,.facts dt,th{font-size:7pt}.meta dd{font-size:8pt}
 .facts dd{font-size:9pt}
 .wrap{overflow:visible}thead{display:table-header-group}
-tr,.facts dt,.facts dd{break-inside:avoid}h2,h3,.lede{break-after:avoid}
+tr,.facts dt,.facts dd{break-inside:avoid}h2,h3,.lede,tr.group{break-after:avoid}
 .m{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 """
 
@@ -334,6 +335,117 @@ def _key_table(data):
             + _table([("Key", 22), ("Kind", 16), (">Count", 8), ("Where", 54)], rows))
 
 
+def _api_order(api):
+    """Algorithms first, worst risk first; then the API families; loading at run time last."""
+    if api in sig.ALGORITHMS:
+        return 0, sig.RISK_ORDER.index(sig.ALGORITHMS[api].risk), api
+    return (2 if api == linkage.LOADS else 1), 0, api
+
+
+def _api(api):
+    """An algorithm with its risk marker, or an API family with what it means."""
+    if api in sig.ALGORITHMS:
+        return _alg(api, sig.ALGORITHMS[api].risk)
+    note = sig.API_FAMILIES.get(api, "the program names the library file and opens it with dlopen()")
+    return f'<span class="alg">{_marker("info")}{_e(api)}</span><span class="aside">{_e(note)}</span>'
+
+
+def _apis(names):
+    return "".join(_api(name) if name in sig.ALGORITHMS else f'<span class="alg">{_e(name)}</span>'
+                   for name in sorted(names, key=_api_order))
+
+
+def _own(f):
+    """Quantum-vulnerable and weak algorithms in a file's own code: not imported, and for a library, not offered."""
+    linking = f.get("linking")
+    if not linking or f.get("duplicate_of"):
+        return []
+    offered = set() if linking["program"] else set(linking["offers"])
+    return sorted({x["algorithm"] for x in f["findings"]
+                   if x["risk"] in (sig.QUANTUM_VULNERABLE, sig.CLASSICALLY_WEAK) and not x["code_signature"]
+                   and not x.get("imported_from") and x["algorithm"] not in offered}, key=_api_order)
+
+
+def _loaded(linking):
+    loads = linking["loaded_by"]
+    if not loads:
+        return ""
+    names = sorted({_short(load["program"]).rsplit("/", 1)[-1] for load in loads})
+    late = sorted({_short(load["program"]).rsplit("/", 1)[-1] for load in loads if load["at_run_time"]})
+    text = f"Loaded by {len(names)} {_plural(len(names), 'program')}: " + ", ".join(names[:_WHERE])
+    text += f" and {len(names) - _WHERE} more" if len(names) > _WHERE else ""
+    text += f"; by name at run time: {', '.join(late[:_WHERE])}" if late else ""
+    return f'<span class="aside">{_e(text)}.</span>'
+
+
+def _users(data):
+    """Section 'Who uses the cryptography', or "" when no file was linked dynamically."""
+    providers, idle, missing, own = [], [], {}, []
+    for item in data["inputs"]:
+        for f in item["files"]:
+            linking = f.get("linking")
+            if not linking or f.get("duplicate_of"):
+                continue
+            if linking["used_by"]:
+                providers.append(f)
+            elif not linking["program"] and any(a in sig.ALGORITHMS for a in linking["offers"]):
+                idle.append(f)
+            for use in linking["uses"]:
+                if use["library"] is None:
+                    missing.setdefault(use["name"], {}).setdefault(use["api"], []).append(f["path"])
+            if not linking["used_by"] and _own(f):
+                own.append(f)
+    if not (providers or idle or missing or own):
+        return ""
+    rows = []
+    for f in sorted(providers, key=lambda f: (min(_api_order(u["api"]) for u in f["linking"]["used_by"]),
+                                              _short(f["path"]))):
+        linking, by_api = f["linking"], {}
+        for user in linking["used_by"]:
+            by_api.setdefault(user["api"], []).append(user["file"])
+        cells = [(_api(api), _where(by_api[api])) for api in sorted(by_api, key=_api_order)]
+        unused = [a for a in linking["offers"] if a in sig.ALGORITHMS and a not in by_api]
+        if unused:
+            cells.append(('<span class="more">Not imported directly</span>', _apis(unused)))
+        inside = _own(f)
+        aside = f'<span class="aside">Also inside: {_e(", ".join(inside))}.</span>' if inside else ""
+        rows.append(_library_rows(f'<code title="{_e(f["path"])}">{_path(f["path"])}</code>'
+                                  + _loaded(linking) + aside, cells))
+    for f in sorted(idle, key=lambda f: _short(f["path"])):
+        offers = [a for a in f["linking"]["offers"] if a in sig.ALGORITHMS]
+        rows.append(_library_rows(f'<code title="{_e(f["path"])}">{_path(f["path"])}</code><span class="aside">'
+                                  'A program or script that builds its file name may still open it.</span>',
+                                  [('<span class="more">Nothing in the image imports from it</span>',
+                                    _apis(offers))]))
+    for name, by_api in sorted(missing.items()):
+        label = (f'<code>{_e(name)}</code><span class="aside">Not part of this scan.</span>' if name else
+                 '<span class="more">No linked library of the scan exports these functions.</span>')
+        rows.append(_library_rows(label, [(_api(api), _where(by_api[api])) for api in sorted(by_api, key=_api_order)]))
+    out = ['<p class="lede">Read from the import tables of the programs and libraries: which file takes which '
+           'algorithm from which library. An import shows that a program means to call a function, not that the call '
+           'runs. A library opened by name at run time is shown when the program carries its file name.</p>']
+    if rows:
+        out.append(_table([("Algorithm or API, by library", 40), ("Imported by", 60)], rows))
+    if own:
+        out.append('<h3>Their own cryptography</h3><p class="lede">Quantum-vulnerable and weak algorithms that these '
+                   'files carry in their own code. Updating a shared library does not change them; they need a new '
+                   'build of their own.</p>')
+        own_rows = []
+        for f in sorted(own, key=lambda f: _short(f["path"])):
+            static = '<span class="aside">Statically linked.</span>' if f["linking"].get("static") else ""
+            own_rows.append(f'<tr><td><code title="{_e(f["path"])}">{_path(f["path"])}</code>{static}</td>'
+                            f'<td>{_apis(_own(f))}</td></tr>')
+        out.append(_table([("File", 40), ("Algorithms in its own code", 60)], own_rows))
+    return "\n".join(out)
+
+
+def _library_rows(library, cells):
+    """Table rows for one library: a heading row that names it, then one row per algorithm or API, so a page can
+    break between them."""
+    return (f'<tr class="group"><td colspan="2">{library}</td></tr>'
+            + "".join(f"<tr><td>{api}</td><td>{users}</td></tr>" for api, users in cells))
+
+
 def _evidence(finding):
     rows = []
     for e in finding["evidence"]:
@@ -362,12 +474,22 @@ def _files(data):
                                   for x in f["findings"] if x.get("context"))
             evidence = f'<ul class="ev">{"".join(_evidence(x) for x in f["findings"])}</ul>' if f["findings"] else ""
             libs = "".join(f'<span class="aside">{_e(name)}: {_e(found)}</span>' for name, found in f["libraries"].items())
+            libs += _imports(f)
             duplicate = (f'<span class="aside">same content as <code>{_path(f["duplicate_of"])}</code></span>'
                          if f.get("duplicate_of") else "")
             rows.append(f'<tr><td><code title="{_e(f["path"])}">{_path(f["path"])}</code>{duplicate}</td>'
                         f'<td>{_e(f["recognised_as"] or f["file_type"])}{libs}</td><td>{algorithms}{evidence}</td></tr>')
         out.append(_table([("File", 28), ("Recognised as", 20), ("Algorithms and evidence", 52)], rows))
     return "\n".join(out)
+
+
+def _imports(f):
+    """'Imports from libmbedcrypto.so.16: RSA, ECC (generic), public-key API' for each library a file uses."""
+    by_library = {}
+    for use in (f.get("linking") or {}).get("uses", []):
+        by_library.setdefault(use["name"] or "a library outside the scan", set()).add(use["api"])
+    return "".join(f'<span class="aside">Imports from {_e(name)}: {_e(", ".join(sorted(apis, key=_api_order)))}'
+                   "</span>" for name, apis in by_library.items())
 
 
 def _inputs(data):
@@ -388,12 +510,16 @@ def _inputs(data):
     return "\n".join(out)
 
 
-def _method(data):
+def _method(data, linked=False):
+    users = ("<p>Who uses what is read from the import tables of the programs and libraries. An import shows that a "
+             "program means to call a function, not that the call runs or with which key. Not seen there: libraries "
+             "opened under a name the program builds at run time, scripts, and the kernel's own crypto.</p>"
+             if linked else "")
     return ("<p>pqscan reads the bytes of each file: names, constant tables, instruction-built constants, keys "
             "and certificates. Presence is not use: a linked algorithm may never run, and configuration can narrow "
             "what a program offers. Confidence: high = a distinctive table, key or name; medium = a strong hint"
             + ("; low-confidence mentions are left out of this report." if data["min_confidence"] != "low" else
-               "; low = a mention, such as a name in a text file.") + "</p>")
+               "; low = a mention, such as a name in a text file.") + "</p>" + users)
 
 
 def _part(number, title, body):
@@ -410,11 +536,14 @@ def to_html(data):
     rulebook = data["summary"].get("policy")
     found = (_risk_tables(algos) + _key_table(data)) or '<p class="lede">No cryptography found.</p>'
     parts = [("What was found, by risk", found)]
+    users = _users(data)
+    if users:
+        parts.append(("Who uses the cryptography", users))
     if rulebook:
         parts.append((rulebook["name"], _policy(data)))
     parts += [("Files", _files(data)),
               (_plural(len(data["inputs"]), "Input"), _inputs(data)),
-              ("How to read this report", f'<div class="method">{_method(data)}</div>')]
+              ("How to read this report", f'<div class="method">{_method(data, bool(users))}</div>')]
     meta = [("Document", "Cryptography report"), ("Generated", _date(data["generated"])),
             ("Findings", f"{data['min_confidence']} confidence and above"), ("Tool", f"{tool['name']} {tool['version']}")]
     image = (_plural(len(data["inputs"]), "Image"), names + more)

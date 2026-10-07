@@ -17,7 +17,7 @@ python -m pqscan PATH --fail-on-vulnerable       # exit code 2 if anything vulne
 python -m pqscan PATH --policy acm               # also judge the algorithms against the EU ACM v2 catalogue
 ```
 
-The HTML report puts the verdict first ("the post-quantum migration has started with NTRU Prime (sntrup761), but 9 of 1,196 items still use quantum-vulnerable cryptography"), then lists every algorithm by risk with the files that use it and a recommendation, the `--policy` verdicts, and per-file evidence. It is one file with no scripts and no external resources, and everything taken from the scanned files is escaped. It is set as an Opsilux document and prints on A4 as it reads on screen: every hash, path and piece of evidence is on the page, with page numbers in the footer. The report embeds the Archivo typeface (SIL Open Font License 1.1, see `pqscan/assets/Archivo-OFL.txt`).
+The HTML report puts the verdict first ("the post-quantum migration has started with NTRU Prime (sntrup761), but 9 of 1,196 items still use quantum-vulnerable cryptography"), then lists every algorithm by risk with the files that use it and a recommendation, which programs take which algorithm from which library, the `--policy` verdicts, and per-file evidence. It is one file with no scripts and no external resources, and everything taken from the scanned files is escaped. It is set as an Opsilux document and prints on A4 as it reads on screen: every hash, path and piece of evidence is on the page, with page numbers in the footer. The report embeds the Archivo typeface (SIL Open Font License 1.1, see `pqscan/assets/Archivo-OFL.txt`).
 
 `--pdf` prints the same report to an A4 PDF. pqscan has no PDF engine of its own, so it uses a Chromium-based browser that is already installed: Edge, Chrome or Chromium, found automatically, or the one named in `PQSCAN_BROWSER`. The browser runs headless with a throwaway profile and its background networking switched off; the report itself loads nothing. If no browser is found, pqscan says so, still writes the other outputs and exits with code 1.
 
@@ -109,6 +109,33 @@ Sizes appear in every output: a `KEYS` line per file, a summary line, a table in
 
 On the OpenWrt 25.12.5 image for the TP-Link Archer C7, the 121 root certificates are RSA-4096 (58), ECC P-384 (35), RSA-2048 (24), ECC P-256 (3) and ECC P-521 (1); the apk package-signing key is ECC P-256. The sizes match the `cryptography` package on every certificate.
 
+### Who uses the cryptography
+
+Finding RSA in `libmbedcrypto.so` shows that it is there, not who uses it. pqscan reads the dynamic section of every ELF program and library: the libraries it needs (`DT_NEEDED`), the name others link to it by (`DT_SONAME`), and the functions it imports and exports. It works from the program headers, so files stripped with `sstrip`, as OpenWrt ships them, work too. A table of about 300 API names and prefixes (OpenSSL, LibreSSL and BoringSSL, mbed TLS and its PSA API, wolfSSL, GnuTLS, Nettle, libgcrypt, libsodium, liboqs, `crypt()`) says what each function is for. The longest prefix wins, so `EVP_PKEY_get1_RSA` is RSA while `EVP_PKEY_sign` is the public-key API. A function the table does not know still counts, at medium confidence, when a word of its name is an algorithm: vendor wrappers such as `ac_gen_rsa_private_key` and `AES256_Environ`, C++ classes such as `RsaPrivateKey`.
+
+The files of each filesystem are then linked the way the loader links them. Needed libraries are looked up by SONAME or file name, breadth-first, and each imported function is credited to the first of them that exports it. A program that imports `dlopen()` and carries the file name of a library of the image is linked to it as loading it at run time.
+
+| Output | What it shows |
+|---|---|
+| Text | `IMPORTS` and `IMPORTED BY` lines per file (`--details`), and a WHO USES THE CRYPTOGRAPHY section per image: each library, what is imported from it and by whom, what it offers that nothing imports directly, the programs that load it, and the files whose cryptography is their own |
+| HTML and PDF | the same, as the report's second part, "Who uses the cryptography" |
+| JSON | `linking` for every ELF file: `needed`, `soname`, `offers`, `uses`, `used_by`, `loaded_by`; `imported_from` and `imported_by` for every finding |
+| CBOM | a file that imports cryptography depends on the library file; `pqscan:imported-from` and `pqscan:imported-by` on the algorithm |
+
+An imported function that belongs to one algorithm is also evidence of that algorithm in the importing file (`imports mbedtls_rsa_*`, high confidence). Functions that take their algorithm from a key, a cipher suite or a stored hash are reported as API families (public-key, cipher, hash and MAC, TLS, X.509, password hashing) and are not credited to any algorithm.
+
+On OpenWrt 25.12.5 for the TP-Link Archer C7:
+- `px5g`, which makes the web interface's TLS key and certificate, imports RSA and elliptic-curve key generation from `libmbedcrypto.so.16`;
+- `wpad` imports AES, ECDH, RSA and elliptic-curve functions;
+- `apk` checks package signatures through the public-key API;
+- the web server `uhttpd` and `uclient-fetch` open `libustream-ssl.so` by name at run time and reach mbed TLS through it;
+- nothing imports mbed TLS's DES functions;
+- Dropbear and usign carry their own cryptography: Dropbear imports only `crypt()`, usign nothing.
+
+The same links appear on all six CPUs (MIPS big- and little-endian, ARMv7, AArch64, PowerPC, RISC-V); only `wpad` is missing from the images without Wi-Fi. The imports, exports and needed libraries of 7,677 programs and libraries, from 30 OpenWrt and vendor firmware images and 9 Debian packages, match the `pyelftools` reference exactly.
+
+What "uses" means, and what is not seen: an import shows that a program means to call a function, not that the call runs, or with which key. A library opened with `dlopen()` is linked only when the program carries its file name. Not linked: plug-ins found by listing a folder (rpcd and ucode modules), interpreted code (Lua, shell, ucode), statically linked code (reported as such: its cryptography is its own), and the kernel's own crypto API. PE and Mach-O imports are not read yet.
+
 ### Constants built by machine instructions
 
 A RISC instruction is 32 bits wide, so it cannot carry a 32-bit constant. The compiler builds the constant from parts, and it never appears in the file as four contiguous bytes. On big-endian MIPS, for example, Dropbear's ChaCha20 constant "expand 32-byte k" exists only as four pairs like `lui $v0, 0x6170` + `addiu $v0, $v0, 0x7865`, and a byte search finds no ChaCha20 at all.
@@ -169,7 +196,7 @@ Keys and certificates are judged by their size, so they get a definite answer: R
 | OpenSSL GOST engine 3.0.1 (Debian) for amd64, arm64 and s390x | Kuznyechik/Streebog, Magma and GOST R 34.10 recognised by their tables and curve parameters. The standard GOST names alone count only as mentions: OpenSSL's own libcrypto lists them in its OID table without implementing GOST |
 | Vendor firmware: AVM FRITZ!OS 8.25 (FRITZ!Box 7590), MikroTik RouterOS 7.24.5 (arm64 `.npk`), Turris OS medkit (Omnia) | all unpacked: 15,637, 575 and 9,426 items. ML-KEM found by its NTT tables in MikroTik's own `libucrypto.so` (and `mlkem768x25519-sha256` in its SSH) and in OpenSSH 10 on Turris. Two zstd streams in the Turris image need `pip install zstandard` |
 
-134 tests: constant values checked against the standards (DES with known-answer vectors and all 512 words of the tables published in mbed TLS and OpenSSL; Kuznyechik and Magma with the RFC 7801, RFC 8891 and GOST R 34.13-2015 vectors); every unpack format; a built-in SquashFS image generator for edge cases (fragments, sparse and incompressible blocks, metadata crossing block boundaries); archive bombs, damaged and garbage input; no false positives; version comparison; key sizes from every key and certificate form, checked against the `cryptography` package when it is installed, and malformed DER that must never raise; JSON, HTML and PDF reports, including hostile strings in the HTML and a page that prints whole (the PDF test uses a real browser when one is installed); instruction decoding for every CPU on synthetic ELF files and raw images (the test assemblers are checked against the `capstone` disassembler when it is installed); real firmware images (when present in `samples/`).
+161 tests: constant values checked against the standards (DES with known-answer vectors and all 512 words of the tables published in mbed TLS and OpenSSL; Kuznyechik and Magma with the RFC 7801, RFC 8891 and GOST R 34.13-2015 vectors); every unpack format; a built-in SquashFS image generator for edge cases (fragments, sparse and incompressible blocks, metadata crossing block boundaries); archive bombs, damaged and garbage input; no false positives; version comparison; key sizes from every key and certificate form, checked against the `cryptography` package when it is installed, and malformed DER that must never raise; JSON, HTML and PDF reports, including hostile strings in the HTML and a page that prints whole (the PDF test uses a real browser when one is installed); instruction decoding for every CPU on synthetic ELF files and raw images (the test assemblers are checked against the `capstone` disassembler when it is installed); ELF dynamic sections in every layout (32 and 64 bits, both byte orders, SysV and GNU hash tables, no hash table) and hostile ones that must never raise, checked against `pyelftools` when it is installed; links between the files of a small image, a folder and a real firmware image; real firmware images (when present in `samples/`).
 
 ### Firmware samples
 
@@ -208,11 +235,12 @@ for a in amd64 arm64 armhf ppc64el riscv64 s390x; do curl -LO https://deb.debian
 curl -LO https://deb.debian.org/debian/pool/main/libe/libengine-gost-openssl/libengine-gost-openssl_3.0.1-2_s390x.deb
 ```
 
-## Known limitations (v0.8)
+## Known limitations (v0.9)
 
 - **Constants built by instructions** are not rebuilt when the compiler moves the first half to another register before adding the second (PowerPC compilers sometimes park a partial sum in LR or CTR), for 64-bit constants assembled with shifts on MIPS64, PowerPC64 and RISC-V64 (their 32-bit halves are still found), in MIPS16/microMIPS code, or on other CPUs (Xtensa, ARC...). On x86 an immediate is stored whole, so only the byte search applies, and ChaCha20's constants as four separate immediates are not matched there yet.
 - **Not supported:** UBIFS (a UBI volume holding UBIFS is scanned as raw bytes, so compressed files inside are missed), JFFS2, ext2/3/4, CramFS, FIT (device tree), SquashFS 3.x and vendor-modified SquashFS, disk images with partitions (GPT, FAT), and encrypted firmware. Encrypted images are only flagged. A raw kernel inside an unsupported partition is still decoded, but as part of the whole image.
 - AES key size cannot be determined from AES constants.
 - Key sizes come from keys and certificates only. RSA implemented in a library has no single size. OpenSSH-format public keys (`ssh-rsa AAAA...`), keys stored as raw numbers inside programs, and encrypted private keys are found but not sized.
 - Throughput is about 6 MB/s of unpacked data (pure Python, hundreds of `find` passes). A product needs single-pass matching (Aho-Corasick / Hyperscan / Rust).
+- **Who uses the cryptography** covers dynamic linking of ELF files only: an import is an intention to call, not proof that the call runs. Libraries opened with `dlopen()` under a name the program builds at run time, interpreted code, and the kernel crypto API are not linked; statically linked programs are marked, and their cryptography counts as their own. A call graph inside each program is the next step.
 - Signatures are parsed only for PE (Authenticode). Mach-O and ELF signatures, and signatures of firmware images themselves, are not yet supported.

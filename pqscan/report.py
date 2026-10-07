@@ -7,13 +7,23 @@ studies and integrations read.
 from collections import Counter
 from datetime import datetime, timezone
 
-from . import __version__, policy
+from . import __version__, linkage, policy
 from . import signatures as sig
 
 
-def _finding(f, min_confidence):
+def path_of(result):
+    """Where a file is, as every record names it: its place inside the input, or the input itself."""
+    return result.inner or result.path
+
+
+def _imported_from(link):
+    return path_of(link.library) if link.library is not None else link.name
+
+
+def _finding(f, min_confidence, r=None):
     floor = sig.CONFIDENCE_ORDER.index(min_confidence)
     alg = f.algorithm
+    uses, users = (r.uses, r.used_by) if r is not None else ((), ())
     return {
         "algorithm": alg.name,
         "risk": alg.risk,
@@ -26,6 +36,31 @@ def _finding(f, min_confidence):
         "evidence": [{"label": e.label, "kind": e.kind, "confidence": e.confidence, "offsets": e.offsets,
                       "count": e.count}
                      for e in f.evidence if sig.CONFIDENCE_ORDER.index(e.confidence) >= floor],
+        "imported_from": sorted({_imported_from(link) for link in uses if link.api == alg.name}),
+        "imported_by": sorted({path_of(link.user) for link in users if link.api == alg.name}),
+    }
+
+
+def _kind(api):
+    return "algorithm" if api in sig.ALGORITHMS else "loads" if api == linkage.LOADS else "api"
+
+
+def _linking(r):
+    """What an ELF file imports and who imports from it, or None for other files."""
+    if r.linking is None:
+        return None
+    return {
+        "program": r.linking.program,
+        "static": r.linking.static,
+        "soname": r.linking.soname or None,
+        "needed": list(r.linking.needed),
+        "offers": r.linking.offers,
+        "uses": [{"library": path_of(link.library) if link.library is not None else None, "name": link.name,
+                  "api": link.api, "kind": _kind(link.api), "functions": list(link.functions)} for link in r.uses],
+        "used_by": [{"file": path_of(link.user), "api": link.api, "kind": _kind(link.api),
+                     "functions": list(link.functions)} for link in r.used_by],
+        "loaded_by": [{"program": path_of(load.program), "through": [path_of(t) for t in load.through],
+                       "at_run_time": load.at_run_time} for load in r.loaded_by],
     }
 
 
@@ -51,7 +86,7 @@ def key_counts(scans):
 
 def _file(r, min_confidence):
     return {
-        "path": r.inner or r.path,
+        "path": path_of(r),
         "recognised_as": r.label,
         "file_type": r.file_type,
         "size": r.size,
@@ -59,7 +94,8 @@ def _file(r, min_confidence):
         "duplicate_of": r.duplicate_of,
         "libraries": dict(r.libraries),
         "keys": _keys(r.keys),
-        "findings": [_finding(f, min_confidence)
+        "linking": _linking(r),
+        "findings": [_finding(f, min_confidence, r)
                      for f in sorted(r.filtered(min_confidence), key=lambda f: (sig.RISK_ORDER.index(f.algorithm.risk),
                                                                                 f.algorithm.name))],
     }
@@ -76,7 +112,7 @@ def to_json(scans, min_confidence="medium", rulebook=None):
     inputs = []
     for results in scans:
         top = results[0]
-        with_crypto = [r for r in results if r.filtered(min_confidence) or r.libraries]
+        with_crypto = [r for r in results if r.filtered(min_confidence) or r.libraries or r.uses or r.used_by]
         inputs.append({
             "path": top.path,
             "error": top.error,

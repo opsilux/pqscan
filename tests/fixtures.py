@@ -103,6 +103,104 @@ def make_elf(code, machine, order="little", bits=32, sections=False, data=b"", f
     return out
 
 
+def gnu_hash(name):
+    h = 5381
+    for byte in name.encode():
+        h = (h * 33 + byte) & 0xFFFFFFFF
+    return h
+
+
+def make_dynamic_elf(needed=(), soname="", imports=(), exports=(), bits=32, order="little", hash_table="sysv",
+                     program=True, pie=False, dynamic=True, machine=8, data=b""):
+    """An ELF program or shared library as sstrip leaves it: program headers only, no section table.
+
+    One PT_LOAD maps the whole file at 0x400000; PT_DYNAMIC lists DT_NEEDED, DT_SONAME and the symbol, string
+    and hash tables. hash_table is "sysv" (DT_HASH), "gnu" (DT_GNU_HASH) or "none", in which case the symbol
+    count comes from the string table that follows the symbols. A program names an interpreter (PT_INTERP) and
+    is ET_EXEC, or ET_DYN with pie=True; dynamic=False gives a statically linked program.
+    """
+    o = "<" if order == "little" else ">"
+    wide = bits == 64
+    base = 0x400000
+    ehsize, phentsize = (64, 56) if wide else (52, 32)
+    interp = b"/lib/ld-musl-test.so.1\0" if program and dynamic else b""
+    phnum = 1 + bool(dynamic) + bool(interp)
+
+    def align(blob, n=8):
+        return blob + bytes(-len(blob) % n)
+
+    strtab = bytearray(b"\0")
+
+    def string(text):
+        offset = len(strtab)
+        strtab.extend(text.encode() + b"\0")
+        return offset
+
+    symbols = [(0, 0, 0, 0)]                                                  # name, info, shndx, value
+    symbols += [(string(n), (1 << 4) | 2, 0, 0) for n in imports]             # GLOBAL FUNC, undefined
+    symbols += [(string(n), (1 << 4) | 2, 7, 0x1000 + i) for i, n in enumerate(exports)]
+    needed_names = [string(n) for n in needed]
+    soname_name = string(soname) if soname else None
+
+    def symbol(name, info, shndx, value):
+        if wide:
+            return struct.pack(o + "IBBHQQ", name, info, 0, shndx, value, 0)
+        return struct.pack(o + "IIIBBH", name, value, 0, info, 0, shndx)
+
+    symtab = b"".join(symbol(*sym) for sym in symbols)
+    first_hashed = 1 + len(imports)
+    if hash_table == "sysv":
+        n = len(symbols)
+        hashtab = struct.pack(o + "III", 1, n, 1 if n > 1 else 0)
+        hashtab += b"".join(struct.pack(o + "I", i + 1 if i + 1 < n else 0) for i in range(n))
+    elif hash_table == "gnu":
+        chain = [(gnu_hash(name) & ~1) | (i == len(exports) - 1) for i, name in enumerate(exports)]
+        hashtab = struct.pack(o + "IIII", 1, first_hashed, 1, 6) + (b"\xff" * (8 if wide else 4))
+        hashtab += struct.pack(o + "I", first_hashed if exports else 0) + b"".join(struct.pack(o + "I", h) for h in chain)
+    else:
+        hashtab = b""
+
+    head = ehsize + phnum * phentsize
+    interp_off = head
+    symtab_off = len(align(bytes(head) + interp))
+    strtab_off = symtab_off + len(symtab)
+    hash_off = len(align(bytes(strtab_off) + bytes(strtab)))
+    dynamic_off = len(align(bytes(hash_off) + hashtab))
+    entries = [(1, n) for n in needed_names]
+    if soname_name is not None:
+        entries.append((14, soname_name))
+    entries += [(5, base + strtab_off), (10, len(strtab)), (6, base + symtab_off), (11, 24 if wide else 16)]
+    if hash_table == "sysv":
+        entries.append((4, base + hash_off))
+    elif hash_table == "gnu":
+        entries.append((0x6FFFFEF5, base + hash_off))
+    entries.append((0, 0))
+    table = b"".join(struct.pack(o + ("QQ" if wide else "II"), tag, value) for tag, value in entries)
+    if not dynamic:
+        table = b""
+    data_off = dynamic_off + len(table)
+    total = data_off + len(data)
+
+    def phdr(p_type, offset, size, flags):
+        if wide:
+            return struct.pack(o + "IIQQQQQQ", p_type, flags, offset, base + offset, base + offset, size, size, 8)
+        return struct.pack(o + "IIIIIIII", p_type, offset, base + offset, base + offset, size, size, flags, 8)
+
+    phdrs = phdr(1, 0, total, 5)
+    if interp:
+        phdrs += phdr(3, interp_off, len(interp), 4)
+    if dynamic:
+        phdrs += phdr(2, dynamic_off, len(table), 6)
+    e_type = 2 if program and not pie else 3
+    ident = b"\x7fELF" + bytes([2 if wide else 1, 1 if order == "little" else 2, 1]) + bytes(9)
+    fmt = o + ("HHIQQQIHHHHHH" if wide else "HHIIIIIHHHHHH")
+    out = ident + struct.pack(fmt, e_type, machine, 1, base, ehsize, 0, 0, ehsize, phentsize, phnum, 0, 0, 0)
+    out = align(out + phdrs + interp) + symtab + bytes(strtab)
+    out = align(align(out) + hashtab) + table + data
+    assert len(out) == total
+    return out
+
+
 # ---------------------------------------------------------------- SquashFS 4.0 writer
 
 class _Metadata:

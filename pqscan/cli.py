@@ -9,7 +9,7 @@ import sys
 import time
 from collections import Counter
 
-from . import __version__, cbom, diff, htmlreport, pdf, policy, report
+from . import __version__, cbom, diff, htmlreport, linkage, pdf, policy, report
 from . import signatures as sig
 from .scanner import DEFAULT_MAX_DEPTH, iter_files, scan_path
 from .unpack import human_size
@@ -29,6 +29,55 @@ def _short(result):
     return _FS_PREFIX.sub("", result.display) if result.inner else "(the file itself)"
 
 
+def _file_name(result):
+    """A file as the linkage lines name it: its file name."""
+    return linkage.where(result)[1].rsplit("/", 1)[-1] if result.inner else os.path.basename(result.path)
+
+
+def _api_key(api):
+    """Algorithms first, worst risk first; then the API families; loading at run time last."""
+    if api in sig.ALGORITHMS:
+        return 0, sig.RISK_ORDER.index(sig.ALGORITHMS[api].risk), api
+    return (2 if api == linkage.LOADS else 1), 0, api
+
+
+def _names(files, limit=5):
+    names = sorted({_file_name(f) for f in files})
+    return ", ".join(names[:limit]) + (f" (+{len(names) - limit} more)" if len(names) > limit else "")
+
+
+def _imports_line(r):
+    """'libmbedcrypto.so.16: RSA, ECC (generic), public-key API; libmbedx509.so.7: X.509 certificates'."""
+    by_library = {}
+    for link in r.uses:
+        name = link.name or "(no linked library exports them)"
+        if link.library is None and link.name and r.inner:
+            name += " (not in the image)"
+        by_library.setdefault(name, set()).add(link.api)
+    return "; ".join(f"{name}: {', '.join(sorted(apis, key=_api_key))}" for name, apis in by_library.items())
+
+
+def _imported_by_line(r):
+    """'RSA: px5g, wpad; ECDH: libmbedtls.so.3.6.6, wpad'."""
+    by_api = {}
+    for link in r.used_by:
+        by_api.setdefault(link.api, []).append(link.user)
+    return "; ".join(f"{api}: {_names(by_api[api], 4)}" for api in sorted(by_api, key=_api_key))
+
+
+def _own(r, min_confidence):
+    """Quantum-vulnerable and weak algorithms in a file's own code: not imported, and for a library, not offered.
+
+    A program's exports serve its plug-ins, so what it offers them is still its own cryptography.
+    """
+    if r.linking is None or r.duplicate_of:
+        return []
+    taken = {link.api for link in r.uses} | (set() if r.linking.program else set(r.linking.offers))
+    return sorted({f.algorithm.name for f in r.filtered(min_confidence, signing=False)
+                   if f.algorithm.risk in (sig.QUANTUM_VULNERABLE, sig.CLASSICALLY_WEAK)
+                   and f.algorithm.name not in taken}, key=_api_key)
+
+
 def _evidence_summary(finding, limit=3):
     parts = []
     for e in sorted(finding.evidence, key=lambda e: -sig.CONFIDENCE_ORDER.index(e.confidence))[:limit]:
@@ -45,13 +94,14 @@ def print_file(r, min_confidence, out, title=None, indent=""):
         return
     findings = r.filtered(min_confidence, signing=False)
     signing = r.filtered(min_confidence, signing=True)
-    if not findings and not signing and not r.libraries:
+    if not findings and not signing and not r.libraries and not r.uses and not r.used_by:
         return
     print(f"\n{indent}{title or r.path}  [{r.file_type}, {human_size(r.size)}]  sha256 {r.sha256[:16]}...", file=out)
     if r.duplicate_of:
         print(f"{indent}     (identical to {r.duplicate_of})", file=out)
     if not findings:
-        note = "delegates to the linked libraries below" if r.libraries else "none found in the program itself"
+        note = ("imported from the libraries below" if r.uses else
+                "delegates to the linked libraries below" if r.libraries else "none found in the program itself")
         print(f"{indent}     (crypto algorithms: {note})", file=out)
     for risk in sig.RISK_ORDER:
         group = sorted((f for f in findings if f.algorithm.risk == risk), key=lambda f: f.algorithm.name)
@@ -69,6 +119,12 @@ def print_file(r, min_confidence, out, title=None, indent=""):
         print(f"{indent}  i  LIBRARIES: {libs}", file=out)
     if r.keys:
         print(f"{indent}  k  KEYS: {_keys_line(r.keys)}", file=out)
+    if r.uses:
+        print(f"{indent}  >  IMPORTS: {_imports_line(r)}", file=out)
+    if r.used_by:
+        print(f"{indent}  <  IMPORTED BY: {_imported_by_line(r)}", file=out)
+    if r.linking is not None and r.linking.static and findings:
+        print(f"{indent}     (statically linked: its cryptography is its own code)", file=out)
     for f in signing:
         print(f"{indent}  #  SIGNED WITH: {f.algorithm.name} [{f.algorithm.risk}] -> {f.algorithm.note}", file=out)
 
@@ -129,6 +185,7 @@ def print_container(results, min_confidence, details, out):
     signed = Counter(f.algorithm.name for r in results for f in r.filtered(min_confidence, signing=True))
     for name, n in signed.items():
         print(f"   #  SIGNED WITH {name}: {n} file(s)", file=out)
+    print_users(results, min_confidence, out)
 
     notes = [n for r in results for n in r.notes]
     if notes:
@@ -143,6 +200,56 @@ def print_container(results, min_confidence, details, out):
             print_file(r, min_confidence, out, title=r.display, indent="   ")
     else:
         print("\n   (per-file evidence: --details)", file=out)
+
+
+def print_users(results, min_confidence, out, indent="   "):
+    """Who uses the cryptography: for each library, the files that import each algorithm or API from it."""
+    providers = sorted((r for r in results if r.used_by and not r.duplicate_of),
+                       key=lambda r: (min(_api_key(link.api) for link in r.used_by), _short(r)))
+    idle = [r for r in results if r.linking is not None and not r.used_by and not r.duplicate_of
+            and not r.linking.program and any(api in sig.ALGORITHMS for api in r.linking.offers)]
+    missing = {}
+    for r in results:
+        for link in r.uses:
+            if link.library is None:
+                rows = missing.setdefault(link.name or "(no linked library exports them)", {})
+                rows.setdefault(link.api, []).append(r)
+    own = [(r, _own(r, min_confidence)) for r in results if not r.used_by]
+    own = [(r, names) for r, names in own if names]
+    if not (providers or idle or missing or own):
+        return
+    print(f"\n{indent}>  WHO USES THE CRYPTOGRAPHY (functions imported from other files)", file=out)
+    for lib in providers:
+        print(f"{indent}   {_short(lib) if lib.inner else lib.path}", file=out)
+        rows = {}
+        for link in lib.used_by:
+            rows.setdefault(link.api, []).append(link.user)
+        for api in sorted(rows, key=_api_key):
+            print(f"{indent}      {api:<28} {_names(rows[api])}", file=out)
+        unused = sorted((a for a in lib.linking.offers if a in sig.ALGORITHMS and a not in rows), key=_api_key)
+        if unused:
+            print(f"{indent}      {'not imported directly':<28} {', '.join(unused)}", file=out)
+        inside = _own(lib, min_confidence)
+        if inside:
+            print(f"{indent}      {'also inside':<28} {', '.join(inside)}", file=out)
+        if lib.loaded_by:
+            late = sum(load.at_run_time for load in lib.loaded_by)
+            print(f"{indent}      {'loaded by':<28} {_names([load.program for load in lib.loaded_by])}"
+                  + (f" ({late} by name at run time)" if late else ""), file=out)
+    for lib in idle:
+        offers = ", ".join(sorted((a for a in lib.linking.offers if a in sig.ALGORITHMS), key=_api_key))
+        print(f"{indent}   {_short(lib) if lib.inner else lib.path}", file=out)
+        print(f"{indent}      {'nothing imports from it':<28} (it offers {offers}; a program or script that "
+              "builds its file name may still open it)", file=out)
+    where = "image" if any(r.inner for r in results) else "scan"
+    for name, rows in missing.items():
+        print(f"{indent}   {name} (not in the {where})", file=out)
+        for api in sorted(rows, key=_api_key):
+            print(f"{indent}      {api:<28} {_names(rows[api])}", file=out)
+    if own:
+        parts = [f"{_file_name(r)}{' [static]' if r.linking.static else ''} ({', '.join(names)})" for r, names in own]
+        print(f"{indent}   own code only: " + "; ".join(parts[:12])
+              + (f"; ... and {len(parts) - 12} more" if len(parts) > 12 else ""), file=out)
 
 
 def print_diff(d, out):
@@ -347,6 +454,10 @@ def main(argv=None):
         return 1
 
     everything = [r for results in scans for r in results]
+    if len(scans) > 1:
+        linkage.link(everything)  # files given one by one, or found in a folder, link to each other
+        if any(results[0].used_by for results in scans):
+            print_users([results[0] for results in scans], args.min_confidence, out, indent="")
     vulnerable = [r for r in everything if r.worst_risk(args.min_confidence) == sig.QUANTUM_VULNERABLE]
     signed_vulnerable = [r for r in everything
                          if r.worst_risk(args.min_confidence, signing=True) == sig.QUANTUM_VULNERABLE]
