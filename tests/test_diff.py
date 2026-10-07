@@ -291,3 +291,50 @@ class TestWhoImports(unittest.TestCase):
         self.assertEqual([diff.library_name(n) for n in ("/usr/lib/libmbedcrypto.so.3.6.6", "libssl.so.3",
                                                          "libcrypto-1_1.dll", "a.bin!/lib/libc.so")],
                          ["libmbedcrypto.so", "libssl.so", "libcrypto-1_1.dll", "libc.so"])
+
+    def test_html_report(self):
+        from pqscan import htmlreport
+        page = htmlreport.diff_to_html(diff.to_json(self.d))
+        self.assertIn("<h1>The post-quantum migration moved forward: no file imports RSA any more.</h1>", page)
+        for text in ("Comparison report", "Who imports it", "No file imports it any more", "stopped importing it",
+                     "file removed", "new file", "Files whose cryptography changed", "How to read this comparison"):
+            self.assertIn(text, page)
+        self.assertIn("default-src 'none'", page)
+        self.assertNotIn("<script", page)
+
+    def test_html_escapes_what_the_image_names(self):
+        from pqscan import htmlreport
+        data = diff.to_json(self.d)
+        data["files"].append({"status": "new", "old": None, "new": {"path": "/x/<script>alert(1)</script>",
+                              "recognised_as": "<img src=x onerror=alert(1)>"}, "algorithms_added": ["RSA"],
+                              "algorithms_removed": [], "evidence": [], "libraries": [
+                                  {"name": "<b>lib</b>", "old": None, "new": "<i>2</i>"}]})
+        data["imports"][0]["changes"].append({"file": "/y/<svg onload=alert(1)>", "change": "new"})
+        page = htmlreport.diff_to_html(data)
+        self.assertNotIn("<script", page)
+        self.assertNotIn("<img", page)
+        self.assertNotIn("<svg onload", page)
+        self.assertIn("&lt;b&gt;lib&lt;/b&gt;", page)
+
+    def test_cli_writes_html_and_reports_a_missing_pdf(self):
+        from unittest import mock
+        from pqscan import pdf
+        html, target = os.path.join(self.dir, "diff.html"), os.path.join(self.dir, "diff.pdf")
+        with mock.patch.object(pdf, "find_browser", side_effect=pdf.PdfError("no browser here")):
+            code, text, err = run_cli("diff", self.old, self.new, "--html", html, "--pdf", target)
+        self.assertEqual(code, 1)
+        self.assertIn("PDF not written: no browser here", err)
+        self.assertIn("--- HTML report written to", text)
+        self.assertFalse(os.path.exists(target))
+        with open(html, encoding="utf-8") as fh:
+            self.assertIn("Who imports it", fh.read())
+
+    def test_real_browser_prints_the_comparison(self):
+        from pqscan import htmlreport, pdf
+        from tests.test_pdf import _installed_browser
+        if not _installed_browser():
+            self.skipTest("no Edge, Chrome or Chromium installed")
+        target = os.path.join(self.dir, "real.pdf")
+        pdf.write_pdf(htmlreport.diff_to_html(diff.to_json(self.d)), target)
+        with open(target, "rb") as fh:
+            self.assertTrue(fh.read(5) == b"%PDF-")

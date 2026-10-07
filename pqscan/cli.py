@@ -401,6 +401,10 @@ def diff_main(argv):
     _add_scan_options(parser)
     parser.add_argument("--json", metavar="FILE",
                         help="also write the comparison as JSON to FILE ('-': print only the JSON)")
+    parser.add_argument("--html", metavar="FILE", help="also write the comparison as a self-contained HTML report")
+    parser.add_argument("--pdf", metavar="FILE",
+                        help="also print the comparison report to PDF (with an installed Edge, Chrome or Chromium; "
+                             f"set {pdf.ENV} to choose the browser)")
     parser.add_argument("--fail-on-new-vulnerable", action="store_true",
                         help="exit with code 2 if NEW uses a quantum-vulnerable algorithm that OLD did not (for CI)")
     args = parser.parse_args(argv)
@@ -419,17 +423,34 @@ def diff_main(argv):
             return 1
         sides.append(diff.build_side(path, scans, args.min_confidence))
     d = diff.compare(*sides)
+    data = diff.to_json(d, args.min_confidence)
 
+    status = sys.stderr if args.json == "-" else out  # the JSON alone on stdout stays parseable
     if args.json == "-":
-        json.dump(diff.to_json(d), out, indent=2)
+        json.dump(data, out, indent=2)
         print(file=out)
     else:
         print_diff(d, out)
         if args.json:
             with open(args.json, "w", encoding="utf-8") as fh:
-                json.dump(diff.to_json(d), fh, indent=2)
+                json.dump(data, fh, indent=2)
             print(f"--- JSON written to {args.json}", file=out)
-    return 2 if args.fail_on_new_vulnerable and d.readiness.vulnerable_added else 0
+    page = htmlreport.diff_to_html(data) if args.html or args.pdf else None
+    if args.html:
+        with open(args.html, "w", encoding="utf-8") as fh:
+            fh.write(page)
+        print(f"--- HTML report written to {args.html}", file=status)
+    pdf_failed = False
+    if args.pdf:
+        try:
+            browser = pdf.write_pdf(page, args.pdf)
+            print(f"--- PDF report written to {args.pdf} (printed by {os.path.basename(browser)})", file=status)
+        except pdf.PdfError as exc:
+            print(f"pqscan diff: PDF not written: {exc}", file=sys.stderr)
+            pdf_failed = True
+    if args.fail_on_new_vulnerable and d.readiness.vulnerable_added:
+        return 2
+    return 1 if pdf_failed else 0
 
 
 def main(argv=None):

@@ -32,8 +32,11 @@ No dependencies, only Python 3.9+. Tests: `python -m pytest`.
 ```
 python -m pqscan diff old-firmware.bin new-firmware.bin
 python -m pqscan diff old-folder new-folder --json diff.json   # also save the comparison as JSON
+python -m pqscan diff OLD NEW --pdf diff.pdf --html diff.html  # the comparison as a report, set like the scan report
 python -m pqscan diff OLD NEW --fail-on-new-vulnerable         # exit code 2 if NEW adds a quantum-vulnerable algorithm (for CI)
 ```
+
+The comparison report opens with the verdict as one sentence, then the figures behind it. Its parts: algorithms before and after, who imports them, files whose cryptography changed, libraries, the versions compared, and how to read it. It is self-contained and escaped like the scan report, and `--pdf` prints it the same way.
 
 Files are matched by their path inside the image. Container offsets, which move between releases, are ignored. Files renamed together with their version (`libmbedcrypto.so.2.28.9` → `libmbedcrypto.so.3.6.6`) and a kernel repacked into another container are matched too. For every file the report lists added and removed algorithms. For algorithms both versions use, it also lists added and removed protocol names, OIDs and keys, for example an SSH key exchange that was dropped. Constant tables are compared per algorithm only, because they shift with compiler settings. The report ends with a post-quantum readiness verdict: progress, regression, mixed or no change.
 

@@ -566,3 +566,207 @@ def to_html(data):
         f'<p class="sign"><b>{_e(tool["name"])}</b> {_e(tool["version"])} by Opsilux · opsilux.com</p>',
         "</main></div></body></html>",
     ])
+
+
+# ---------------------------------------------------------------- the comparison of two versions (pqscan diff)
+
+_DIFF_CSS = """
+.chg{margin:0;padding:0;list-style:none}.chg li{margin:0 0 4px;overflow-wrap:anywhere}
+.chg .alg{margin:0}.sg{display:inline-block;width:1.3em;font-family:var(--mono);color:var(--muted)}
+"""
+_CHANGE = {"stopped": "stopped importing it", "started": "started importing it", "gone": "file removed",
+           "new": "new file"}
+_FILE_STATUS = {"new": "new file", "gone": "removed", "renamed": "renamed", "changed": "changed"}
+
+
+def _version(side):
+    """'OpenWrt 23.05.5' from the firmware description, otherwise the file or folder name."""
+    if side["firmware"]:
+        return side["firmware"][0].split(" (")[0]
+    return _short(side["path"]).replace("\\", "/").rstrip("/").rsplit("/", 1)[-1]
+
+
+def _file(key):
+    return f'<code title="{_e(key)}">{_path(key)}</code>' if key else '<span class="more">the input file itself</span>'
+
+
+def _li(sign, body):
+    return f'<li><span class="sg">{sign}</span>{body}</li>'
+
+
+def _diff_verdict(data):
+    r = data["readiness"]
+    better = ([f"post-quantum {_join(r['post_quantum_added'])} added"] if r["post_quantum_added"] else []) + (
+        [f"quantum-vulnerable {_join(r['vulnerable_removed'])} removed"] if r["vulnerable_removed"] else []) + (
+        [f"no file imports {_join(r['vulnerable_no_longer_imported'])} any more"]
+        if r["vulnerable_no_longer_imported"] else [])
+    worse = ([f"post-quantum {_join(r['post_quantum_removed'])} removed"] if r["post_quantum_removed"] else []) + (
+        [f"quantum-vulnerable {_join(r['vulnerable_added'])} added"] if r["vulnerable_added"] else []) + (
+        [f"{_join(r['vulnerable_newly_imported'])} imported for the first time"] if r["vulnerable_newly_imported"] else [])
+    if r["verdict"] == "progress":
+        return f"The post-quantum migration moved forward: {'; '.join(better)}."
+    if r["verdict"] == "regression":
+        return f"The post-quantum picture got worse: {'; '.join(worse)}."
+    if r["verdict"] == "mixed":
+        return f"Mixed: {'; '.join(better)}, but {'; '.join(worse)}."
+    return "No change in the post-quantum picture between the two versions."
+
+
+def _diff_abstract(data):
+    r, old, new = data["readiness"], data["old"], data["new"]
+    before, after = r["items_using_vulnerable_crypto"]["old"], r["items_using_vulnerable_crypto"]["new"]
+    text = (f"pqscan compared {old['items']:,} {_plural(old['items'], 'item')} of {_version(old)} with "
+            f"{new['items']:,} {_plural(new['items'], 'item')} of {_version(new)}. Items using quantum-vulnerable "
+            f"cryptography: {before:,} before, {after:,} after.")
+    if r["vulnerable_remaining"]:
+        text += f" Still quantum-vulnerable: {_join(r['vulnerable_remaining'])}."
+    weak = [i["algorithm"] for i in data["imports"] if i["status"] == "gone" and i["risk"] == sig.CLASSICALLY_WEAK]
+    if weak:
+        text += f" Weak algorithms no file imports any more: {_join(weak)}."
+    return f'<p class="abstract">{_e(text)}</p>'
+
+
+def _by_risk(rows, render, columns):
+    """One table per risk group, worst first; `rows` carry a "risk" key."""
+    out = []
+    for risk, css, title, explanation in _RISKS:
+        group = [row for row in rows if row["risk"] == risk]
+        if group:
+            out.append(f'<h3>{_marker(css)}{_e(title)}</h3><p class="lede">{_e(explanation)}</p>')
+            out.append(_table(columns, [render(row) for row in group]))
+    return "\n".join(out)
+
+
+def _diff_algorithms(data):
+    def render(a):
+        if a["status"] == "kept":
+            change = "in both"
+            lines = ([_li("−", f'<code>{_e(x)}</code>') for x in a["evidence_removed"]]
+                     + [_li("+", f'<code>{_e(x)}</code>') for x in a["evidence_added"]])
+            where = (f'<ul class="chg">{"".join(lines)}</ul>' if lines else
+                     '<span class="more">no change in its names, protocols or keys</span>')
+        else:
+            change = "added" if a["status"] == "new" else "removed"
+            where = _where(a["new_files"] if a["status"] == "new" else a["old_files"])
+        return (f'<tr><td>{_alg(a["name"], a["risk"])}</td><td class="num">{len(a["old_files"])}</td>'
+                f'<td class="num">{len(a["new_files"])}</td><td>{change}</td><td>{where}</td></tr>')
+    if not data["algorithms"]:
+        return '<p class="lede">No cryptography found in either version.</p>'
+    return _by_risk(data["algorithms"], render, [("Algorithm", 24), (">Before", 9), (">After", 9), ("Change", 12),
+                                                 ("Where, or what changed", 46)])
+
+
+def _diff_imports(data):
+    left = {a["name"]: len(a["new_files"]) for a in data["algorithms"]}
+
+    def render(i):
+        lines = []
+        if i["status"] == "gone":
+            n = left.get(i["algorithm"], 0)
+            lines.append(_li("", "<b>No file imports it any more</b>" + (
+                f'<span class="more">; still in the code of {n} {_plural(n, "file")}</span>' if n else "")))
+        for c in i["changes"]:
+            sign = "−" if c["change"] in ("stopped", "gone") else "+" if c["change"] in ("started", "new") else "~"
+            lines.append(_li(sign, f'{_file(c["file"])}<span class="aside">{_e(_CHANGE.get(c["change"], c["change"]))}'
+                                   "</span>"))
+        body = f'<ul class="chg">{"".join(lines)}</ul>' if lines else '<span class="more">the same files</span>'
+        return (f'<tr><td>{_alg(i["algorithm"], i["risk"])}</td><td class="num">{len(i["old_files"])}</td>'
+                f'<td class="num">{len(i["new_files"])}</td><td>{body}</td></tr>')
+    return _by_risk(data["imports"], render, [("Algorithm", 24), (">Before", 9), (">After", 9), ("What changed", 58)])
+
+
+def _diff_files(data):
+    rows = []
+    for f in data["files"]:
+        old, new = f["old"], f["new"]
+        if f["status"] == "renamed":
+            name = f'{_file(new["path"])}<span class="aside">was {_path(old["path"])}</span>'
+        else:
+            item = new or old
+            name = _file(item["path"])
+            labels = (old or {}).get("recognised_as"), (new or {}).get("recognised_as")
+            if old and new and labels[0] != labels[1]:
+                name += f'<span class="aside">{_e(labels[0] or "?")} → {_e(labels[1] or "?")}</span>'
+            elif item["recognised_as"]:
+                name += f'<span class="aside">{_e(item["recognised_as"])}</span>'
+        lines = ([_li("+", _alg(a, sig.ALGORITHMS[a].risk)) for a in f["algorithms_added"]]
+                 + [_li("−", _alg(a, sig.ALGORITHMS[a].risk)) for a in f["algorithms_removed"]]
+                 + [_li("+" if e["change"] == "+" else "−", f'{_e(e["algorithm"])}: <code>{_e(e["evidence"])}</code>')
+                    for e in f["evidence"]]
+                 + [_li("~", f'{_e(lib["name"])}: {_e(lib["old"] or "none")} → {_e(lib["new"] or "none")}')
+                    for lib in f["libraries"]])
+        body = f'<ul class="chg">{"".join(lines)}</ul>' if lines else '<span class="more">cryptography unchanged</span>'
+        rows.append(f'<tr><td>{_e(_FILE_STATUS[f["status"]])}</td><td>{name}</td><td>{body}</td></tr>')
+    kept = data["unchanged_files_with_crypto"]
+    lede = f'<p class="lede">{kept:,} more {_plural(kept, "file")} with cryptography did not change.</p>'
+    if not rows:
+        return lede
+    return _table([("Change", 12), ("File", 40), ("What changed", 48)], rows) + lede
+
+
+def _diff_libraries(data):
+    return _table([("Library", 24), ("Before", 38), ("After", 38)], [
+        f'<tr><td>{_e(lib["name"])}</td><td>{_e(", ".join(lib["only_old"]) or "none")}</td>'
+        f'<td>{_e(", ".join(lib["only_new"]) or "none")}</td></tr>' for lib in data["libraries"]])
+
+
+def _diff_inputs(data):
+    out = []
+    for tag, side in (("Before", data["old"]), ("After", data["new"])):
+        facts = [("Version", _e(tag)), ("Input", f'<code>{_e(side["path"]).replace("/", "/<wbr>")}</code>')]
+        facts += [("Firmware", _e(fw)) for fw in side["firmware"][:3]]
+        facts.append(("Items", f'{side["items"]:,} <span class="more">({side["items_with_crypto"]} with crypto)</span>'))
+        if side["notes"]:
+            facts.append((f"{len(side['notes'])} {_plural(len(side['notes']), 'note')}",
+                          '<ul class="notes">' + "".join(f"<li>{_e(n)}</li>" for n in side["notes"]) + "</ul>"))
+        out.append('<dl class="facts">' + "".join(f"<dt>{_e(k)}</dt><dd>{v}</dd>" for k, v in facts) + "</dl>")
+    return "\n".join(out)
+
+
+def _diff_method(data):
+    floor = ("; low-confidence mentions are left out." if data["min_confidence"] != "low" else ".")
+    return ("<p>Files are matched by their path inside the image. Container offsets, which move between releases, are "
+            "ignored, and files renamed together with their version, or a kernel repacked into another container, are "
+            "paired too. Algorithms are compared by the names, protocols, OIDs and keys that identify them; constant "
+            "tables only by algorithm, because they shift with compiler settings. Parts of an image that could not be "
+            "unpacked show up as removed or added files; the versions compared lists any such notes.</p>"
+            "<p>Who imports an algorithm is read from the import tables of the programs and libraries; libraries are "
+            "compared without their version numbers. An import shows that a program means to call a function, not that "
+            "the call runs. The verdict counts as progress a post-quantum algorithm added, a quantum-vulnerable one "
+            "removed, or one that no file imports any more; the opposites count as regression.</p>"
+            f"<p>Findings are counted at {_e(data['min_confidence'])} confidence and above{floor}</p>")
+
+
+def diff_to_html(data):
+    """`data`: the dict diff.to_json() returns. Returns one self-contained HTML page, set like to_html()."""
+    tool, old, new = data["tool"], _version(data["old"]), _version(data["new"])
+    parts = [("Algorithms, before and after", _diff_algorithms(data))]
+    if data["imports"]:
+        parts.append(("Who imports it", _diff_imports(data)))
+    parts.append(("Files whose cryptography changed", _diff_files(data)))
+    if data["libraries"]:
+        parts.append(("Libraries", _diff_libraries(data)))
+    parts += [("Versions compared", _diff_inputs(data)),
+              ("How to read this comparison", f'<div class="method">{_diff_method(data)}</div>')]
+    meta = [("Document", "Comparison report"), ("Generated", _date(data["generated"])),
+            ("Findings", f"{data['min_confidence']} confidence and above"), ("Tool", f"{tool['name']} {tool['version']}")]
+    return "\n".join([
+        "<!doctype html>",
+        '<html lang="en"><head><meta charset="utf-8">',
+        '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; '
+        'font-src data:">',
+        '<meta name="viewport" content="width=device-width,initial-scale=1">',
+        f"<title>Comparison report: {_e(old)} → {_e(new)}</title>",
+        f"<style>{_font_face()}{_CSS}{_DIFF_CSS}</style></head><body><div class=\"sheet\">",
+        f'<header class="masthead">{_logo()}<span class="product">{_e(tool["name"])}'
+        f'<span>{_e(tool["version"])}</span></span></header>',
+        '<main class="doc">',
+        '<dl class="meta">' + "".join(f"<div><dt>{_e(k)}</dt><dd>{_e(v)}</dd></div>" for k, v in meta)
+        + f'<div class="image"><dt>Before</dt><dd>{_e(old)}</dd></div>'
+        + f'<div class="image"><dt>After</dt><dd>{_e(new)}</dd></div></dl>',
+        f"<h1>{_e(_diff_verdict(data))}</h1>",
+        _diff_abstract(data),
+        *(_part(n, title, body) for n, (title, body) in enumerate(parts, 1)),
+        f'<p class="sign"><b>{_e(tool["name"])}</b> {_e(tool["version"])} by Opsilux · opsilux.com</p>',
+        "</main></div></body></html>",
+    ])

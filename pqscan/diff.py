@@ -10,8 +10,9 @@ so a release in which no program imports RSA any more shows as such even if a li
 import os
 import re
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 
-from . import linkage
+from . import __version__, linkage
 from . import signatures as sig
 
 # 'squashfs@0x23af40/usr/lib/x' -> '/usr/lib/x' and 'lzma@0x200' -> 'lzma': offsets move between releases.
@@ -344,7 +345,7 @@ def compare(old, new):
 
 # ---------------------------------------------------------------- JSON
 
-def to_json(d):
+def to_json(d, min_confidence="medium"):
     def side(s):
         return {"path": s.path, "firmware": s.firmware, "items": len(s.items),
                 "items_with_crypto": len(s.with_crypto), "notes": s.notes}
@@ -353,6 +354,9 @@ def to_json(d):
         return {"path": i.key, "recognised_as": i.label} if i else None
 
     return {
+        "tool": {"name": "pqscan", "version": __version__},
+        "generated": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "min_confidence": min_confidence,
         "old": side(d.old),
         "new": side(d.new),
         "readiness": {
