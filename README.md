@@ -31,6 +31,21 @@ For front ends and pipelines:
 
 No dependencies, only Python 3.9+. Tests: `python -m pytest`.
 
+## Desktop app (preview)
+
+`pqscan_desktop` is a workspace for analysts built on the same core. It lays out an image the way a code editor lays out a project:
+- the scan as it runs: what was unpacked, item n of total, the current file;
+- a file tree that by default shows only the files carrying cryptography, with problem counts;
+- a summary per file: every algorithm, grouped by risk, with its evidence, what to replace it with, and its offset;
+- a Problems list: quantum-vulnerable as errors, classically weak as warnings, unknown key size as notes. Choosing a problem opens the file at that finding.
+
+```
+pip install -e .[desktop]     # PySide6 (LGPL) and capstone; the scanner itself still needs nothing
+pqscan-desktop [IMAGE]        # or: python -m pqscan_desktop [IMAGE]
+```
+
+Scans run in a separate process through the CLI (`--json --all-files --progress`), so a hostile image can take down only that process, and the command shown is the one that ran. The app contains no network code, and a test checks this. Fonts: Archivo and JetBrains Mono (SIL Open Font License 1.1, in `pqscan_desktop/assets/fonts`).
+
 ## Comparing two versions
 
 `pqscan diff OLD NEW` shows how the cryptography changed between two releases of the same firmware image, program or folder:
