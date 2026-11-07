@@ -63,10 +63,16 @@ class Side:
     items: dict = field(default_factory=dict)     # key -> Item, in scan order
     firmware: list = field(default_factory=list)  # firmware descriptions of the inputs
     notes: list = field(default_factory=list)     # scan problems: missing parts look like removed files
+    total: int = None                             # items in this version when `items` lists only some of them
 
     @property
     def with_crypto(self):
         return [i for i in self.items.values() if i.has_crypto]
+
+    @property
+    def size(self):
+        """How many items this version has."""
+        return len(self.items) if self.total is None else self.total
 
 
 def _identifiers(finding, floor):
@@ -114,6 +120,68 @@ def build_side(root, scans, min_confidence="medium"):
                 imports.setdefault(link_.api, set()).add(library_name(provider or link_.name or "?"))
         if imports and id(r) in keys:
             side.items[keys[id(r)]].imports = {name: frozenset(libs) for name, libs in imports.items()}
+    return side
+
+
+def side_from_json(data, min_confidence=None):
+    """The same as build_side, from scan results saved with `pqscan --json`, so a saved version can be
+    compared without scanning it again. Exact when the results were saved with --all-files; otherwise
+    only items with cryptography are listed, the item count comes from the record, and two unnamed
+    streams in one parent may be numbered differently. Raises ValueError for a lower confidence than saved."""
+    saved = data.get("min_confidence", "medium")
+    min_confidence = min_confidence or saved
+    floor = sig.CONFIDENCE_ORDER.index(min_confidence)
+    if floor < sig.CONFIDENCE_ORDER.index(saved):
+        raise ValueError(f"the results were saved with --min-confidence {saved}: "
+                         f"compare at {saved} or above, or scan again")
+    inputs = data.get("inputs") or []
+    paths = [inp["path"] for inp in inputs]
+    try:
+        root = paths[0] if len(paths) == 1 else os.path.commonpath(paths) if paths else ""
+    except ValueError:  # inputs on different drives, or relative mixed with absolute paths
+        root = ""
+    side = Side(root)
+    tops, pending = {}, []
+    for inp in inputs:
+        rel = "" if inp["path"] == root else os.path.relpath(inp["path"], root).replace(os.sep, "/")
+        if inp.get("firmware"):
+            side.firmware.append(inp["firmware"])
+        if inp.get("error"):
+            side.notes.append(f"{inp['path']}: {inp['error']}")
+        side.notes += inp.get("notes") or []
+        local = {}
+        for rec in inp.get("files") or ():
+            inner = "" if rec["path"] == inp["path"] else rec["path"]
+            key = base = "!".join(part for part in (rel, normalise_inner(inner)) if part)
+            n = 1
+            while key in side.items:  # two streams of one kind inside the same parent
+                n += 1
+                key = f"{base}#{n}"
+            algorithms = {}
+            for f in rec.get("findings") or ():
+                if f["algorithm"] in sig.ALGORITHMS and sig.CONFIDENCE_ORDER.index(f["confidence"]) >= floor:
+                    algorithms[f["algorithm"]] = frozenset(
+                        e["label"] for e in f["evidence"]
+                        if e["kind"] != "constant" and sig.CONFIDENCE_ORDER.index(e["confidence"]) >= floor)
+            side.items[key] = Item(key, rec.get("recognised_as") or "", rec.get("sha256") or "",
+                                   algorithms, dict(rec.get("libraries") or {}))
+            local[rec["path"]] = key
+            if not inner:
+                tops[inp["path"]] = key
+            pending.append((key, local, (rec.get("linking") or {}).get("uses") or ()))
+    for key, local, links in pending:
+        imports = {}
+        for link in links:
+            if link.get("api") in sig.ALGORITHMS:
+                library = link.get("library")
+                provider = (local.get(library) or tops.get(library)) if library else None
+                imports.setdefault(link["api"], set()).add(library_name(provider or link.get("name") or "?"))
+        if imports:
+            side.items[key].imports = {name: frozenset(libs) for name, libs in imports.items()}
+    if not all(inp.get("all_files") for inp in inputs):
+        side.total = sum(inp.get("items") or 0 for inp in inputs)
+        side.notes.append("results saved without --all-files: a file that gained or lost all its cryptography "
+                          "shows as new or gone instead of changed")
     return side
 
 
@@ -347,7 +415,7 @@ def compare(old, new):
 
 def to_json(d, min_confidence="medium"):
     def side(s):
-        return {"path": s.path, "firmware": s.firmware, "items": len(s.items),
+        return {"path": s.path, "firmware": s.firmware, "items": s.size,
                 "items_with_crypto": len(s.with_crypto), "notes": s.notes}
 
     def item(i):

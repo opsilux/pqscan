@@ -258,7 +258,7 @@ def print_diff(d, out):
         print(f"{tag}: {side.path}", file=out)
         for fw in side.firmware[:3]:
             print(f"     firmware: {fw}", file=out)
-        print(f"     {len(side.items):,} items, cryptography in {len(side.with_crypto)}", file=out)
+        print(f"     {side.size:,} items, cryptography in {len(side.with_crypto)}", file=out)
     for tag, side in (("old", d.old), ("new", d.new)):
         for note in side.notes[:5]:
             print(f"  note ({tag}): {note}", file=out)
@@ -374,12 +374,49 @@ def _add_scan_options(parser):
                         help="stop unpacking one input after this much data (default: 2048)")
     parser.add_argument("--max-size", type=int, default=512, metavar="MB",
                         help="skip input files larger than this (default: 512)")
+    parser.add_argument("--progress", action="store_true",
+                        help="report progress as JSON lines on stderr (for front ends)")
+
+
+def _progress_printer():
+    """Progress events as JSON lines on stderr; 'item' events at most ten times a second."""
+    stream, state = sys.stderr, {"last": 0.0, "broken": False}
+
+    def emit(event):
+        if state["broken"]:
+            return
+        now = time.monotonic()
+        if event["event"] == "item" and now - state["last"] < 0.1:
+            return
+        state["last"] = now
+        try:
+            stream.write(json.dumps(event, separators=(",", ":")) + "\n")
+            stream.flush()
+        except (OSError, ValueError):  # the reader went away: keep scanning, stop reporting
+            state["broken"] = True
+    return emit
 
 
 def _scan_all(paths, args):
+    progress = _progress_printer() if args.progress else None
     for path in iter_files(paths, args.max_size * 1024 * 1024):
         yield scan_path(path, max_depth=0 if args.no_unpack else args.max_depth,
-                        max_unpack=args.max_unpack * 1024 * 1024, max_size=args.max_size * 1024 * 1024)
+                        max_unpack=args.max_unpack * 1024 * 1024, max_size=args.max_size * 1024 * 1024,
+                        progress=progress)
+
+
+def _saved_scan(path):
+    """Scan results saved with `pqscan --json`, or None if `path` is anything else (then it is scanned)."""
+    if not path.lower().endswith(".json") or not os.path.isfile(path):
+        return None
+    try:
+        with open(path, encoding="utf-8") as fh:
+            data = json.load(fh)
+    except (OSError, ValueError):
+        return None
+    if isinstance(data, dict) and (data.get("tool") or {}).get("name") == "pqscan" and "inputs" in data:
+        return data
+    return None
 
 
 def _report_missing(paths):
@@ -396,8 +433,9 @@ def diff_main(argv):
         prog="pqscan diff",
         description="Compare the cryptography of two versions of a firmware image, program or folder: "
                     "what was added, what was removed, and how the post-quantum migration moved.")
-    parser.add_argument("old", help="the earlier version (a file or a folder)")
-    parser.add_argument("new", help="the later version (a file, or a folder if OLD is a folder)")
+    parser.add_argument("old", help="the earlier version (a file or a folder), or its results saved with "
+                                    "pqscan --json (exact with --all-files)")
+    parser.add_argument("new", help="the later version (a file, or a folder if OLD is a folder), or saved results")
     _add_scan_options(parser)
     parser.add_argument("--json", metavar="FILE",
                         help="also write the comparison as JSON to FILE ('-': print only the JSON)")
@@ -412,11 +450,19 @@ def diff_main(argv):
 
     if _report_missing([args.old, args.new]):
         return 1
-    if os.path.isdir(args.old) != os.path.isdir(args.new):
+    saved = {path: _saved_scan(path) for path in (args.old, args.new)}
+    if not any(saved.values()) and os.path.isdir(args.old) != os.path.isdir(args.new):
         print("pqscan diff: OLD and NEW must both be files or both be folders", file=sys.stderr)
         return 1
     sides = []
     for path in (args.old, args.new):
+        if saved[path] is not None:
+            try:
+                sides.append(diff.side_from_json(saved[path], args.min_confidence))
+            except ValueError as exc:
+                print(f"pqscan diff: {path}: {exc}", file=sys.stderr)
+                return 1
+            continue
         scans = list(_scan_all([path], args))
         if not scans:
             print(f"pqscan diff: no files to scan in {path}", file=sys.stderr)
@@ -465,6 +511,9 @@ def main(argv=None):
     parser.add_argument("--cbom", metavar="FILE", help="write a CycloneDX 1.6 CBOM (JSON) to FILE")
     parser.add_argument("--json", metavar="FILE",
                         help="also write the results as plain JSON to FILE ('-': print only the JSON)")
+    parser.add_argument("--all-files", action="store_true",
+                        help="with --json: list every unpacked item, not only those with cryptography "
+                             "(for tools that show the whole tree; makes `pqscan diff` of saved results exact)")
     parser.add_argument("--html", metavar="FILE",
                         help="also write a self-contained HTML report to FILE (verdict, what to replace, where)")
     parser.add_argument("--pdf", metavar="FILE",
@@ -527,6 +576,8 @@ def main(argv=None):
         print(f"--- CBOM written to {args.cbom}", file=out)
     results = (report.to_json(scans, args.min_confidence, policy.POLICIES.get(args.policy))
                if args.json or args.html or args.pdf else None)
+    saved = (report.to_json(scans, args.min_confidence, policy.POLICIES.get(args.policy), all_files=True)
+             if args.json and args.all_files else results)  # the reports keep to the files with cryptography
     page = htmlreport.to_html(results) if args.html or args.pdf else None
     if args.html:
         with open(args.html, "w", encoding="utf-8") as fh:
@@ -542,11 +593,11 @@ def main(argv=None):
             pdf_failed = True
     if args.json:
         if args.json == "-":
-            json.dump(results, sys.stdout, indent=2)
+            json.dump(saved, sys.stdout, indent=2)
             print()
         else:
             with open(args.json, "w", encoding="utf-8") as fh:
-                json.dump(results, fh, indent=2)
+                json.dump(saved, fh, indent=2)
             print(f"--- JSON written to {args.json}", file=out)
 
     if args.fail_on_vulnerable and vulnerable:

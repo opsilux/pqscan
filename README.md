@@ -8,6 +8,7 @@ Finds cryptography inside **compiled programs and firmware images** (no source c
 python -m pqscan PATH [PATH ...]                 # files, folders, firmware images, archives
 python -m pqscan PATH --cbom report.json         # also write a CBOM file
 python -m pqscan PATH --json scan.json           # also write plain JSON (--json - prints only the JSON)
+python -m pqscan PATH --json scan.json --all-files  # list every unpacked item in the JSON, not only those with crypto
 python -m pqscan PATH --html report.html         # also write a self-contained HTML report for non-specialists
 python -m pqscan PATH --pdf report.pdf           # also print that report to an A4 PDF (needs Edge, Chrome or Chromium)
 python -m pqscan firmware.bin --details          # also show evidence for every file inside
@@ -23,6 +24,11 @@ The HTML report puts the verdict first ("the post-quantum migration has started 
 
 Also available: `--max-depth N` (nesting depth, default 5), `--max-unpack MB` (unpack limit per input file, default 2048) and `--max-size MB` (skip input files larger than this, default 512).
 
+For front ends and pipelines:
+- `--progress` writes one JSON object per line to stderr while the scan runs. The events are `start`, `container` (with how many members it holds), `item` (number, total so far, location), `linking` and `done`. `item` lines are limited to ten a second, and the total grows as nested containers announce their members.
+- In Python, `scan_path(path, progress=callback)` gives the same events.
+- `pqscan.unpack.read_member(data, location)` returns the bytes of one unpacked file by the location a scan reported for it, for example `squashfs@0x29d928/usr/sbin/dropbear`. It opens only the containers on the way, in memory.
+
 No dependencies, only Python 3.9+. Tests: `python -m pytest`.
 
 ## Comparing two versions
@@ -34,7 +40,10 @@ python -m pqscan diff old-firmware.bin new-firmware.bin
 python -m pqscan diff old-folder new-folder --json diff.json   # also save the comparison as JSON
 python -m pqscan diff OLD NEW --pdf diff.pdf --html diff.html  # the comparison as a report, set like the scan report
 python -m pqscan diff OLD NEW --fail-on-new-vulnerable         # exit code 2 if NEW adds a quantum-vulnerable algorithm (for CI)
+python -m pqscan diff old.json new.json                        # compare results saved with --json, without scanning again
 ```
+
+Saved results compare in a fraction of a second. With `--all-files` the answer is exactly that of a new scan. Without it, only the items with cryptography were saved, so a file that gained or lost all its cryptography shows as new or gone instead of changed, and the comparison says so. Results saved at one `--min-confidence` cannot be compared at a lower one.
 
 The comparison report opens with the verdict as one sentence, then the figures behind it. Its parts: algorithms before and after, who imports them, files whose cryptography changed, libraries, the versions compared, and how to read it. It is self-contained and escaped like the scan report, and `--pdf` prints it the same way.
 

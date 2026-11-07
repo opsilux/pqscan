@@ -51,6 +51,32 @@ class TestCli(unittest.TestCase):
         self.assertIn("DEPENDS ON KEY SIZE", out)  # the payload uses RSA
         self.assertIn("RECOMMENDED", out)          # and AES
 
+    def test_progress_lines_on_stderr(self):
+        import json
+        code, out, err = self.run_cli(self.crypto_file(), "--progress")
+        self.assertEqual(code, 0)
+        events = [json.loads(line) for line in err.splitlines()]
+        self.assertEqual(events[0]["event"], "start")
+        self.assertEqual(events[-1], {"event": "done", "items": 1, "error": None})
+        self.assertIn("RSA", out)  # the report itself is unchanged
+
+    def test_all_files_in_json(self):
+        import json
+        import zipfile
+        fd, path = tempfile.mkstemp(suffix=".zip")
+        with os.fdopen(fd, "wb") as fh, zipfile.ZipFile(fh, "w") as zf:
+            zf.writestr("lib/libcrypto.so", crypto_payload())
+            zf.writestr("readme.txt", "hello")
+        self.addCleanup(os.remove, path)
+        _, out, _ = self.run_cli(path, "--json", "-")
+        some = json.loads(out)["inputs"][0]
+        _, out, _ = self.run_cli(path, "--json", "-", "--all-files")
+        every = json.loads(out)["inputs"][0]
+        self.assertEqual((some["all_files"], every["all_files"]), (False, True))
+        self.assertEqual([f["path"] for f in some["files"]], ["zip@0x0/lib/libcrypto.so"])
+        self.assertEqual(len(every["files"]), every["items"])
+        self.assertIn("zip@0x0/readme.txt", [f["path"] for f in every["files"]])
+
     def test_json_output(self):
         import json
         code, out, _ = self.run_cli(self.crypto_file(), "--json", "-", "--policy", "acm")

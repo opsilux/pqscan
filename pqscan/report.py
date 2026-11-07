@@ -107,8 +107,10 @@ def algorithm_counts(scans, min_confidence):
                    for f in r.filtered(min_confidence, signing=False))
 
 
-def to_json(scans, min_confidence="medium", rulebook=None):
-    """`scans`: one list per input, as scanner.scan_path returns it; `rulebook`: a policy.Policy or None."""
+def to_json(scans, min_confidence="medium", rulebook=None, all_files=False):
+    """`scans`: one list per input, as scanner.scan_path returns it; `rulebook`: a policy.Policy or None.
+    `files` lists the items with cryptography, or with `all_files` every item (for tools that show the
+    whole tree, and for an exact `pqscan diff` of saved results)."""
     inputs = []
     for results in scans:
         top = results[0]
@@ -122,9 +124,10 @@ def to_json(scans, min_confidence="medium", rulebook=None):
             "sha256": top.sha256,
             "items": len(results),
             "items_with_crypto": len(with_crypto),
+            "all_files": all_files,
             "unpacked": top.unpacked,
             "notes": [n for r in results for n in r.notes],
-            "files": [_file(r, min_confidence) for r in with_crypto],
+            "files": [_file(r, min_confidence) for r in (results if all_files else with_crypto)],
         })
     counts = algorithm_counts(scans, min_confidence)
     sized = key_counts(scans)

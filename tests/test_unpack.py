@@ -2,6 +2,7 @@
 
 import bz2
 import gzip
+import hashlib
 import io
 import lzma
 import os
@@ -13,6 +14,7 @@ import zipfile
 from pqscan import constants as c
 from pqscan.scanner import scan_path
 from pqscan.squashfs import SquashFS, SquashfsError
+from pqscan.unpack import Budget, find_regions, read_member
 from tests.fixtures import crypto_payload, make_cpio, make_squashfs, make_uimage, noise
 
 SAMPLES = os.path.join(os.path.dirname(__file__), "..", "samples")
@@ -195,6 +197,53 @@ class TestFirmwareDetails(UnpackCase):
 
 
 @unittest.skipUnless(os.path.exists(SAMPLE), "OpenWrt sample not downloaded (see README)")
+class TestReadMember(UnpackCase):
+    """One file's bytes found again by the location a scan reported, as a front end needs for a hex view."""
+
+    def blob(self):
+        zip_buf = io.BytesIO()
+        with zipfile.ZipFile(zip_buf, "w", zipfile.ZIP_DEFLATED) as zf:
+            zf.writestr("lib/libcrypto.so", crypto_payload())
+            zf.writestr("readme.txt", "hello")
+        tar_buf = io.BytesIO()
+        with tarfile.open(fileobj=tar_buf, mode="w") as tf:
+            inner = gzip.compress(crypto_payload(7))
+            info = tarfile.TarInfo("payload.gz")
+            info.size = len(inner)
+            tf.addfile(info, io.BytesIO(inner))
+        kernel = noise(5000, 3) + b"Linux version 6.6.52 (builder@buildhost) #0 SMP\0" + crypto_payload(8)
+        head = (noise(300, 1) + make_uimage(lzma.compress(kernel, format=lzma.FORMAT_ALONE)) + noise(512, 2)
+                + zip_buf.getvalue() + noise(512, 3) + gzip.compress(tar_buf.getvalue()) + noise(512, 4)
+                + make_cpio({"init": b"#!/bin/sh\n", "lib/libssl.so": crypto_payload(10)}))
+        head += noise(-len(head) % 4096, 5)
+        squash = make_squashfs({"/usr/lib/libcrypto.so": crypto_payload(9), "/etc/banner": b"hello\n",
+                                "/usr/sbin/tool": noise(9000, 4)}, compression="xz")
+        return head + squash + noise(100, 6)
+
+    def test_every_member_is_found_again(self):
+        blob = self.blob()
+        members = [r for r in self.scan(blob) if r.inner]
+        kinds = {r.inner.split("@", 1)[0] for r in members}
+        self.assertTrue({"uimage", "zip", "gzip", "cpio", "squashfs"} <= kinds, kinds)
+        self.assertTrue(any(r.inner.count("!") >= 2 for r in members))  # gzip > tar > gzip
+        for r in members:
+            data = read_member(blob, r.inner)
+            self.assertIsNotNone(data, r.inner)
+            self.assertEqual(hashlib.sha256(data).hexdigest(), r.sha256, r.inner)
+
+    def test_locations_that_are_not_there(self):
+        blob = self.blob()
+        start = blob.find(b"hsqs")
+        for inner in (f"squashfs@0x{start:x}/no/such/file", f"squashfs@0x{start + 1:x}/etc/banner",
+                      "zip@0x0/lib/libcrypto.so", "rar@0x0/x", "not a location", "", "gzip@0xzz"):
+            self.assertIsNone(read_member(blob, inner), inner)
+
+    def test_containers_announce_their_members(self):
+        regions, _ = find_regions(self.blob(), Budget(1 << 30))
+        counts = {r.label.split(" ", 1)[0]: r.count for r in regions}
+        self.assertEqual((counts["squashfs"], counts["zip"], counts["cpio"]), (3, 2, 2))
+
+
 class TestRealOpenWrtImage(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -235,6 +284,14 @@ class TestRealOpenWrt2512(unittest.TestCase):
         top = scan_path(SAMPLE_RAMIPS)[0]
         self.assertIn("uImage 'MIPS OpenWrt Linux-6.12.94'", top.unpacked[0])
         self.assertIn("875 files", top.unpacked[1])
+
+    def test_one_file_read_again_without_a_scan(self):
+        with open(SAMPLE_NEW, "rb") as fh:
+            data = fh.read()
+        dropbear = read_member(data, "squashfs@0x29d928/usr/sbin/dropbear")
+        self.assertEqual(hashlib.sha256(dropbear).hexdigest(),
+                         "298bc18dfc20f30f14ae5509a19fdcb8c958990452f3fb291b05d061011998fd")
+        self.assertEqual(dropbear[0x2f3e8:0x2f3f0], bytes.fromhex("3c02617024427865"))  # lui/addiu: 'expa'
 
 
 if __name__ == "__main__":

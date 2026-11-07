@@ -11,7 +11,7 @@ import tempfile
 import unittest
 
 from pqscan import constants as c
-from pqscan import diff
+from pqscan import diff, report
 from pqscan.cli import main
 from pqscan.scanner import scan_path
 from tests.fixtures import crypto_payload, make_squashfs, make_uimage, noise
@@ -200,12 +200,88 @@ class TestFolders(unittest.TestCase):
         self.assertIn("both be files or both be folders", err)
 
 
+def comparable(data):
+    """A comparison as JSON, without what differs between two runs of the same comparison."""
+    data = dict(data, old=dict(data["old"]), new=dict(data["new"]))
+    data.pop("generated")
+    data["old"].pop("path")
+    data["new"].pop("path")
+    return data
+
+
+class TestSavedResults(unittest.TestCase):
+    """pqscan diff of results saved with --json: the answer of a new scan, without the scan."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.dir = tempfile.mkdtemp()
+        cls.old = os.path.join(cls.dir, "old.bin")
+        cls.new = os.path.join(cls.dir, "new.bin")
+        with open(cls.old, "wb") as fh:
+            fh.write(firmware("5.15.167", OLD_FILES, 300, 40))
+        with open(cls.new, "wb") as fh:
+            fh.write(firmware("6.12.94", NEW_FILES, 900, 50))
+        cls.scans = {path: scan_path(path) for path in (cls.old, cls.new)}
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.dir, ignore_errors=True)
+
+    def from_scans(self):
+        return diff.compare(*(diff.build_side(p, [self.scans[p]]) for p in (self.old, self.new)))
+
+    def from_saved(self, all_files):
+        return diff.compare(*(diff.side_from_json(report.to_json([self.scans[p]], all_files=all_files))
+                              for p in (self.old, self.new)))
+
+    def test_saved_with_all_files_is_exact(self):
+        self.assertEqual(comparable(diff.to_json(self.from_saved(True))), comparable(diff.to_json(self.from_scans())))
+
+    def test_saved_with_cryptography_only_keeps_the_counts_and_says_so(self):
+        saved, scanned = self.from_saved(False), self.from_scans()
+        self.assertEqual((saved.old.size, saved.new.size), (len(self.scans[self.old]), len(self.scans[self.new])))
+        self.assertTrue(any("--all-files" in note for note in saved.new.notes))
+        self.assertEqual(saved.readiness, scanned.readiness)
+
+    def test_not_below_the_saved_confidence(self):
+        data = report.to_json([self.scans[self.old]], min_confidence="high")
+        with self.assertRaises(ValueError):
+            diff.side_from_json(data, "medium")
+        self.assertTrue(diff.side_from_json(data, "high").items)
+
+    def test_cli_compares_saved_results(self):
+        targets = {}
+        for path in (self.old, self.new):
+            targets[path] = path[:-4] + ".json"
+            code, _, err = run_cli(path, "--json", targets[path], "--all-files")
+            self.assertEqual(code, 0, err)
+        code, out, err = run_cli("diff", targets[self.old], targets[self.new], "--json", "-")
+        self.assertEqual(code, 0, err)
+        saved = json.loads(out)
+        code, out, err = run_cli("diff", self.old, self.new, "--json", "-")
+        self.assertEqual(comparable(saved), comparable(json.loads(out)))
+
+    def test_cli_scans_a_json_file_that_is_not_saved_results(self):
+        paths = [os.path.join(self.dir, f"config{n}.json") for n in (1, 2)]
+        for n, path in enumerate(paths):
+            with open(path, "w", encoding="utf-8") as fh:
+                json.dump({"cipher": "aes-256-gcm", "n": n}, fh)
+        code, out, err = run_cli("diff", *paths)
+        self.assertEqual(code, 0, err)
+        self.assertIn("1 items", out)  # scanned as plain files, not read as pqscan results
+
+
 @unittest.skipUnless(os.path.exists(SAMPLE_OLD) and os.path.exists(SAMPLE_NEW), "OpenWrt samples missing")
 class TestRealOpenWrtUpgrade(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.d = compare_files(SAMPLE_OLD, SAMPLE_NEW)
+        scans = [scan_path(SAMPLE_OLD), scan_path(SAMPLE_NEW)]
+        cls.d = diff.compare(diff.build_side(SAMPLE_OLD, [scans[0]]), diff.build_side(SAMPLE_NEW, [scans[1]]))
+        cls.saved = diff.compare(*(diff.side_from_json(report.to_json([s], all_files=True)) for s in scans))
         cls.by_key = {f.key: f for f in cls.d.files}
+
+    def test_saved_results_give_the_same_comparison(self):
+        self.assertEqual(comparable(diff.to_json(self.saved)), comparable(diff.to_json(self.d)))
 
     def test_post_quantum_ssh(self):
         dropbear = self.by_key["/usr/sbin/dropbear"]

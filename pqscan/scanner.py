@@ -438,6 +438,19 @@ class _Context:
     results: list = field(default_factory=list)
     seen: dict = field(default_factory=dict)   # sha256 -> first FileResult with that content
     exhausted: bool = False
+    progress: object = None                    # callable(dict) or None, see scan_path
+    total: int = 1                             # items known so far: the input and what its containers announced
+
+    def report(self, event, **fields):
+        if self.progress is not None:
+            self.progress({"event": event, **fields})
+
+
+def _announced(region):
+    """How many members a region will yield, for progress; 0 when it cannot tell."""
+    if region.count is not None:
+        return region.count
+    return len(region.members) if isinstance(region.members, (list, tuple)) else 0
 
 
 def _scan_blob(result, data, ctx):
@@ -445,6 +458,7 @@ def _scan_blob(result, data, ctx):
     result.sha256 = hashlib.sha256(data).hexdigest()
     result.file_type = detect_file_type(data[:264])
     ctx.results.append(result)
+    ctx.report("item", number=len(ctx.results), total=max(ctx.total, len(ctx.results)), inner=result.inner)
     if not data:
         return
     first = ctx.seen.setdefault(result.sha256, result)
@@ -459,6 +473,9 @@ def _scan_blob(result, data, ctx):
         regions, notes = find_regions(data, ctx.budget)
         result.notes += notes
         ctx.exhausted = ctx.exhausted or ctx.budget.left == 0
+        for region in regions:
+            ctx.total += _announced(region)
+            ctx.report("container", inner=result.inner, label=region.label, members=_announced(region))
     covered = [(r.start, r.end) for r in regions]
     signature = pe_signature_range(data)
     if signature:
@@ -509,22 +526,36 @@ def _scan_blob(result, data, ctx):
         result.notes += region.notes
 
 
-def scan_path(path, max_depth=DEFAULT_MAX_DEPTH, max_unpack=DEFAULT_MAX_UNPACK, max_size=None):
-    """Scan one file. Returns [the file itself, *everything unpacked from it, depth-first]."""
+def scan_path(path, max_depth=DEFAULT_MAX_DEPTH, max_unpack=DEFAULT_MAX_UNPACK, max_size=None, progress=None):
+    """Scan one file. Returns [the file itself, *everything unpacked from it, depth-first].
+
+    `progress`, if given, is called with one dict per event, so a front end can show the scan moving:
+      {"event": "start", "path", "size"}
+      {"event": "container", "inner", "label", "members"}  a container was found; members: how many it holds
+      {"event": "item", "number", "total", "inner"}         item `number` is being scanned; `total` grows as
+                                                              nested containers announce their members
+      {"event": "linking"}                                  matching imports to the libraries that export them
+      {"event": "done", "items", "error"}
+    It must not raise: an exception inside a container would be taken for damaged input."""
+    ctx = _Context(Budget(max_unpack), max_depth, progress=progress)
     top = FileResult(path=path)
     try:
         size = os.path.getsize(path)
         if max_size is not None and size > max_size:
             top.size, top.error = size, "larger than --max-size, skipped"
-            return [top]
-        with open(path, "rb") as fh:
-            data = fh.read()  # bytes, not mmap: bytes.find is ~10x faster than mmap.find
+        else:
+            with open(path, "rb") as fh:
+                data = fh.read()  # bytes, not mmap: bytes.find is ~10x faster than mmap.find
     except OSError as exc:
         top.error = str(exc)
+    if top.error:
+        ctx.report("done", items=1, error=top.error)
         return [top]
-    ctx = _Context(Budget(max_unpack), max_depth)
+    ctx.report("start", path=path, size=len(data))
     _scan_blob(top, data, ctx)
+    ctx.report("linking")
     linkage.link(ctx.results)
+    ctx.report("done", items=len(ctx.results), error=None)
     return ctx.results
 
 

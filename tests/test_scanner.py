@@ -34,6 +34,37 @@ class ScanCase(unittest.TestCase):
         self.assertNotIn(algorithm, result.findings)
 
 
+class TestProgress(unittest.TestCase):
+    """What a front end needs to show a scan moving: every item numbered once, in order, and a total
+    that only grows as nested containers announce their members."""
+
+    def test_events(self):
+        from tests.fixtures import crypto_payload, make_squashfs
+        blob = _noise(4096, 1) + make_squashfs({f"/usr/lib/lib{i}.so": crypto_payload(i) for i in range(5)})
+        fd, path = tempfile.mkstemp(suffix=".bin")
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(blob + _noise(100, 2))
+        self.addCleanup(os.remove, path)
+        events = []
+        results = scan_path(path, progress=events.append)
+        self.assertEqual(events[0], {"event": "start", "path": path, "size": len(blob) + 100})
+        self.assertEqual(events[-2:], [{"event": "linking"}, {"event": "done", "items": len(results), "error": None}])
+        items = [e for e in events if e["event"] == "item"]
+        self.assertEqual([e["number"] for e in items], list(range(1, len(results) + 1)))
+        self.assertEqual([e["inner"] for e in items], [r.inner for r in results])
+        totals = [e["total"] for e in items]
+        self.assertEqual(totals, sorted(totals))
+        self.assertTrue(all(e["total"] >= e["number"] for e in items))
+        self.assertTrue(any(e["event"] == "container" and e["label"].startswith("squashfs") and e["members"] == 5
+                            for e in events))
+
+    def test_unreadable_input(self):
+        events = []
+        results = scan_path(os.path.join("no", "such", "file.bin"), progress=events.append)
+        self.assertEqual(events, [{"event": "done", "items": 1, "error": results[0].error}])
+        self.assertTrue(results[0].error)
+
+
 class TestDetection(ScanCase):
     def test_constant_tables(self):
         blob = b"".join([

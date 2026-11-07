@@ -72,6 +72,7 @@ class Region:
     label: str
     members: object = ()  # iterable of Member; may be a lazy generator
     notes: list = field(default_factory=list)
+    count: int = None     # how many members a lazy generator will yield, when known up front (for progress)
 
 
 # ---------------------------------------------------------------- compressed streams
@@ -227,24 +228,30 @@ def _squashfs(data, i, budget):
         return Region(i, i + fs.bytes_used, label,
                       notes=[f"{label}: `pip install {missing}` to unpack {fs.compression} squashfs"])
     region = Region(i, i + fs.bytes_used, label)
-    region.members = _squashfs_members(fs, i, budget, region.notes)
+    # The directory tree is metadata only: listing it first is cheap and tells how many files will follow.
+    files, damaged = [], None
+    try:
+        for path, inode in fs.walk():
+            if inode.is_file:
+                files.append((path, inode))
+    except Exception as exc:  # a damaged tree: keep what was listed before the damage
+        damaged = exc
+    region.count = len(files)
+    region.members = _squashfs_members(fs, i, files, damaged, budget, region.notes)
     return region
 
 
-def _squashfs_members(fs, start, budget, notes):
-    try:
-        for path, inode in fs.walk():
-            if not inode.is_file:
-                continue
-            budget.charge(inode.size)
-            try:
-                content = fs.read_file(inode)
-            except SquashfsError as exc:
-                notes.append(f"squashfs@0x{start:x}{path}: {exc}")
-                continue
-            yield Member(f"squashfs@0x{start:x}{path}", content)
-    except SquashfsError as exc:
-        notes.append(f"squashfs@0x{start:x}: directory tree damaged ({exc}); listing stopped")
+def _squashfs_members(fs, start, files, damaged, budget, notes):
+    for path, inode in files:
+        budget.charge(inode.size)
+        try:
+            content = fs.read_file(inode)
+        except SquashfsError as exc:
+            notes.append(f"squashfs@0x{start:x}{path}: {exc}")
+            continue
+        yield Member(f"squashfs@0x{start:x}{path}", content)
+    if damaged is not None:
+        notes.append(f"squashfs@0x{start:x}: directory tree damaged ({damaged}); listing stopped")
 
 
 def _zip(data, i, budget):
@@ -263,7 +270,7 @@ def _zip(data, i, budget):
             infos = [z for z in archive.infolist() if not z.is_dir()]
         except Exception:  # zipfile raises many types on garbage
             continue
-        region = Region(i, end, f"zip @0x{i:x}")
+        region = Region(i, end, f"zip @0x{i:x}", count=min(len(infos), MAX_MEMBERS))
         region.members = _zip_members(archive, infos, i, budget, region.notes)
         return region
     return None
@@ -304,7 +311,7 @@ def _tar(data, i, budget):
     except (tarfile.TarError, OSError, ValueError, EOFError):
         return None
     end = min(len(data), i + archive.offset + 1024)
-    region = Region(i, end, f"tar @0x{i:x}")
+    region = Region(i, end, f"tar @0x{i:x}", count=sum(1 for info in infos if info.isreg() and info.size))
     region.members = _tar_members(archive, infos, i, budget, region.notes)
     return region
 
@@ -346,7 +353,7 @@ def _cpio(data, i, budget):
         if end > len(data):
             return None
         if name == "TRAILER!!!":
-            region = Region(i, align(end), f"cpio @0x{i:x}")
+            region = Region(i, align(end), f"cpio @0x{i:x}", count=len(entries))
             region.members = _cpio_members(data, entries, i, budget)
             return region
         if mode & 0o170000 == 0o100000 and file_size:
@@ -444,7 +451,8 @@ def _ubi(data, i, budget):
 
     volumes = sorted({vol_id for vol_id, _ in lebs if vol_id != _UBI_LAYOUT_VOLUME})
     shown = ", ".join(names.get(v, f"volume {v}") for v in volumes)
-    region = Region(i, pos, f"UBI @0x{i:x} ({peb // 1024} KiB eraseblocks, {len(volumes)} volume(s): {shown})")
+    region = Region(i, pos, f"UBI @0x{i:x} ({peb // 1024} KiB eraseblocks, {len(volumes)} volume(s): {shown})",
+                    count=len(volumes))
     region.members = _ubi_members(data, lebs, volumes, names, i, budget)
     return region
 
@@ -523,6 +531,47 @@ def find_regions(data, budget):
             regions.append(region)
             covered_until = region.end
     return regions, notes
+
+
+# ---------------------------------------------------------------- one member, found again
+
+_EXTRACTORS = {name: extractor for name, _, extractor in _FORMATS}
+_MEMBER_NAME = re.compile(r"([a-z0-9]+)@0x([0-9a-f]+)(/.*)?", re.DOTALL)
+
+
+def read_member(data, inner, budget=None):
+    """The bytes of one unpacked file, found again by the location a scan reported for it
+    (FileResult.inner, e.g. 'squashfs@0x29d928/usr/sbin/dropbear' or 'uimage@0x0!lzma@0x40').
+    Only the containers on the way are opened, in memory; None if the location is not in `data`."""
+    budget = budget or Budget(2 * 1024 ** 3)
+    for name in inner.split("!"):
+        match = _MEMBER_NAME.fullmatch(name)
+        if not match or match.group(1) not in _EXTRACTORS:
+            return None
+        try:
+            data = _open_member(data, match.group(1), int(match.group(2), 16), name, match.group(3), budget)
+        except Exception:  # damaged or hostile input, or the budget: the member cannot be found again
+            return None
+        if data is None:
+            return None
+    return data
+
+
+def _open_member(data, kind, start, name, path, budget):
+    if kind == "squashfs" and path:  # straight to the file: no need to decompress the files before it
+        fs = SquashFS(data, start)
+        if fs.missing_module():
+            return None
+        for listed, inode in fs.walk():
+            if listed == path and inode.is_file:
+                budget.charge(inode.size)
+                return fs.read_file(inode)
+        return None
+    region = _EXTRACTORS[kind](data, start, budget)
+    for member in region.members if region is not None else ():
+        if member.name == name:
+            return member.data
+    return None
 
 
 # ---------------------------------------------------------------- firmware metadata
