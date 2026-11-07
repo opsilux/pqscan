@@ -3,13 +3,14 @@ evidence, what to replace it with, and where it is."""
 
 from PySide6.QtCore import QModelIndex, Qt
 from PySide6.QtGui import QColor, QStandardItem, QStandardItemModel
-from PySide6.QtWidgets import QHeaderView, QTreeView, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QHeaderView, QSplitter, QTreeView, QVBoxLayout, QWidget
 
 from pqscan import signatures as sig
 
 from .. import scan, theme
 from . import SEGMENTS_ROLE
 from .common import ElidedLabel, SegmentDelegate, gap, icon, muted, size_text, text
+from .evidence import EvidencePane
 
 RESISTANT, OTHER = "resistant", "other"
 GROUPS = (  # key, title, icon
@@ -23,6 +24,7 @@ GROUPS = (  # key, title, icon
 ICON_COLOURS = {"error": theme.ERROR, "warning": theme.WARNING, "info": theme.INFO, "good": theme.GOOD,
                 "none": "#6E6E6E"}
 ALGORITHM_ROLE = Qt.ItemDataRole.UserRole + 10
+FINDING_ROLE = Qt.ItemDataRole.UserRole + 11  # index into FileSummary.findings
 
 
 def group_of(finding):
@@ -41,10 +43,21 @@ def evidence_text(finding):
 
 
 class FileSummary(QWidget):
-    def __init__(self, node, result, parent=None):
+    """Left: the file and its findings. Right, when there are findings: the bytes behind the one chosen."""
+
+    def __init__(self, node, result, content=None, parent=None):
         super().__init__(parent)
         self.node, self.result = node, result
-        layout = QVBoxLayout(self)
+        self.findings = []
+        outer = QHBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        self.split = QSplitter(Qt.Orientation.Horizontal)
+        self.split.setChildrenCollapsible(False)
+        outer.addWidget(self.split)
+        left = QWidget()
+        left.setMinimumWidth(320)
+        self.split.addWidget(left)
+        layout = QVBoxLayout(left)
         layout.setContentsMargins(16, 10, 16, 0)
         layout.setSpacing(4)
 
@@ -81,9 +94,9 @@ class FileSummary(QWidget):
         header.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
         header.setSectionResizeMode(2, QHeaderView.ResizeMode.Interactive)
         header.setSectionResizeMode(3, QHeaderView.ResizeMode.Fixed)
-        header.resizeSection(0, 150)
-        header.resizeSection(2, 210)
-        header.resizeSection(3, 76)
+        header.resizeSection(0, 130)
+        header.resizeSection(2, 170)
+        header.resizeSection(3, 72)
         header.setDefaultAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
         self.model.horizontalHeaderItem(3).setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         header.setFont(theme.ui_font(11))
@@ -93,6 +106,24 @@ class FileSummary(QWidget):
         self.empty.setWordWrap(True)
         layout.addWidget(self.empty)
         self._fill()
+
+        self.evidence = None
+        if content is not None and self.findings:
+            self.evidence = EvidencePane(result, content)
+            self.evidence.setMinimumWidth(320)
+            self.split.addWidget(self.evidence)
+            self.split.setStretchFactor(0, 11)
+            self.split.setStretchFactor(1, 10)
+            self.view.selectionModel().currentChanged.connect(self._chosen)
+            first = next((row for row in range(self.model.rowCount())
+                          if self.model.item(row, 0).data(FINDING_ROLE) is not None), None)
+            if first is not None:
+                self.view.setCurrentIndex(self.model.index(first, 0))
+
+    def _chosen(self, index, _previous):
+        k = self.model.item(index.row(), 0).data(FINDING_ROLE) if index.isValid() else None
+        if k is not None and self.evidence is not None:
+            self.evidence.show_finding(self.node, self.findings[k])
 
     # ------------------------------------------------------------ content
 
@@ -148,6 +179,8 @@ class FileSummary(QWidget):
                          QStandardItem(f"0x{offset:x}" if offset is not None else "")]
                 cells[0].setForeground(QColor(theme.BRIGHT))
                 cells[0].setData(finding["algorithm"], ALGORITHM_ROLE)
+                cells[0].setData(len(self.findings), FINDING_ROLE)
+                self.findings.append(finding)
                 cells[1].setFont(mono)
                 cells[1].setToolTip(evidence_text(finding))
                 cells[2].setForeground(QColor(theme.MUTED))

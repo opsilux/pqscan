@@ -163,6 +163,9 @@ QPlainTextEdit {{ selection-background-color: {OUTLINE}; }}
 QProgressBar {{ background: #262626; border: 0; max-height: 2px; min-height: 2px; }}
 QProgressBar::chunk {{ background: {BRIGHT}; }}
 
+QPushButton#chip {{ min-height: 22px; padding: 0 8px; border: 1px solid {OUTLINE}; border-radius: 3px; color: {TEXT}; }}
+QPushButton#chip:checked {{ background: {BRIGHT}; color: {BG}; border-color: {BRIGHT}; }}
+QWidget#evidenceHead {{ border-bottom: 1px solid {LINE}; }}
 QWidget#topbar {{ border-bottom: 1px solid {LINE}; }}
 QLabel#commandBox {{ background: {FIELD}; border: 1px solid {LINE}; border-radius: 3px; color: {MUTED}; padding: 0 10px; }}
 QWidget#activity {{ border-right: 1px solid {LINE}; }}

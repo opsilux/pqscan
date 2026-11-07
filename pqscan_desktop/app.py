@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (QApplication, QFileDialog, QGridLayout, QHBoxLayo
 from pqscan import __version__ as CORE_VERSION
 
 from . import icons, theme
+from .content import Content
 from .scan import ERROR, INFO, WARNING, ScanResult
 from .views.common import ElidedLabel
 from .views.explorer import Explorer
@@ -55,6 +56,7 @@ class MainWindow(QMainWindow):
         self.settings = settings if settings is not None else QSettings("Opsilux", "pqscan")
         self.result = None
         self.job = None
+        self.content = Content()  # bytes of files read back from the image, for hex and disassembly
         self._preview = None   # the summary tab that the next file chosen replaces
         self._titled = False
 
@@ -393,7 +395,7 @@ class MainWindow(QMainWindow):
             if isinstance(widget, FileSummary) and widget.node is node:
                 self.editor.setCurrentIndex(i)
                 return widget
-        summary = FileSummary(node, self.result)
+        summary = FileSummary(node, self.result, self.content)
         index = self.editor.indexOf(self._preview) if self._preview is not None else -1
         if index >= 0:
             old = self._preview

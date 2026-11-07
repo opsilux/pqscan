@@ -37,6 +37,7 @@ No dependencies, only Python 3.9+. Tests: `python -m pytest`.
 - the scan as it runs: what was unpacked, item n of total, the current file;
 - a file tree that by default shows only the files carrying cryptography, with problem counts;
 - a summary per file: every algorithm, grouped by risk, with its evidence, what to replace it with, and its offset;
+- the evidence for the chosen finding, read back from the image: its bytes in hex or, when instructions build a constant, the disassembly around them with the value each pair builds (MIPS, PowerPC, ARM, AArch64, RISC-V; disassembly needs capstone);
 - a Problems list: quantum-vulnerable as errors, classically weak as warnings, unknown key size as notes. Choosing a problem opens the file at that finding.
 
 ```

@@ -13,11 +13,13 @@ import unittest
 
 from pqscan import report
 from pqscan.scanner import scan_path
-from pqscan_desktop import scan
+from pqscan_desktop import content, disasm, scan
 from tests.fixtures import crypto_payload, make_squashfs, make_uimage, noise
 
 APP = os.path.join(os.path.dirname(__file__), "..", "pqscan_desktop")
 HAS_QT = importlib.util.find_spec("PySide6") is not None
+SAMPLE = os.path.join(os.path.dirname(__file__), "..", "samples",
+                      "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin")
 
 
 def bundle():
@@ -117,6 +119,80 @@ class TestScanModel(ImageCase):
         self.assertEqual(scan.ScanResult({"inputs": [{"path": "d/x.bin", "files": []}]}).title, "x.bin")
 
 
+class TestContent(ImageCase):
+    """The bytes of one file, read back from the image for the hex view and the disassembly."""
+
+    def test_files_are_read_back_exactly(self):
+        store = content.Content()
+        for suffix in ("/usr/lib/libcrypto.so", "!tar@0x0/lib/libssl.so"):
+            node = self.node(suffix)
+            data = store.get(self.path, node.path, node.record["sha256"])
+            self.assertEqual(len(data), node.record["size"])
+            self.assertIs(store.get(self.path, node.path), data)  # the second time from the cache
+        whole = store.get(self.path, self.path)
+        self.assertEqual(len(whole), os.path.getsize(self.path))
+
+    def test_what_cannot_be_shown_says_why(self):
+        store = content.Content()
+        with self.assertRaisesRegex(content.ContentError, "not found in the image"):
+            store.get(self.path, self.node("/usr/lib/libcrypto.so").path.replace("libcrypto", "nothing"))
+        with self.assertRaisesRegex(content.ContentError, "changed since it was scanned"):
+            store.get(self.path, self.node("/usr/lib/libcrypto.so").path, "0" * 64)
+        with self.assertRaisesRegex(content.ContentError, "Cannot read the image"):
+            store.get(os.path.join(self.dir, "gone.bin"), "")
+
+    def test_highlights_follow_the_kind_of_evidence(self):
+        data = b"xx" + b"ssh-rsa\0" + b"\0" * 6 + b"mbedtls_rsa_free\0" + bytes(40)
+        finding = {"evidence": [
+            {"kind": "string", "label": "ssh-rsa", "offsets": [2]},
+            {"kind": "import", "label": "imports mbedtls_rsa_*", "offsets": [16]},
+            {"kind": "constant", "label": "sigma built by MIPS instructions (4/4)", "offsets": [40]},
+            {"kind": "constant", "label": "AES T-table (Te0)", "offsets": [44, 999]}]}
+        self.assertEqual(content.highlights(finding, data), [(2, 9), (16, 32), (40, 44), (44, 60)])
+        self.assertTrue(content.built_by_instructions(finding, 40))
+        self.assertFalse(content.built_by_instructions(finding, 2))   # a string: read in hex
+        self.assertFalse(content.built_by_instructions(finding, 44))  # a table: read in hex
+
+
+@unittest.skipUnless(disasm.AVAILABLE, "capstone is not installed (pip install capstone)")
+class TestDisassembly(unittest.TestCase):
+    """Constants built by two instructions are written next to the second one, on every CPU pqscan reads."""
+
+    def note(self, spec, *words, order):
+        code = b"".join(w.to_bytes(4, order) for w in words)
+        lines = disasm.annotate(spec.arch, disasm.disassemble(code, 0, len(code), spec))
+        self.assertTrue(lines[0].part and lines[-1].part, [(l.mnemonic, l.operands) for l in lines])
+        return lines[-1].note
+
+    def test_pairs_on_each_cpu(self):
+        self.assertEqual(self.note(disasm.Spec("MIPS", 32, "big"), 0x3C026170, 0x24427865, order="big"),
+                         "= 0x61707865 'expa'")  # lui $v0, 0x6170; addiu $v0, $v0, 0x7865
+        self.assertEqual(self.note(disasm.Spec("PowerPC", 32, "big"), (15 << 26) | (10 << 21) | 0xD76B,
+                                   (14 << 26) | (10 << 21) | (10 << 16) | 0xA478, order="big"),
+                         "= 0xd76aa478")  # lis r10, 0xd76b; addi r10, r10, -0x5b88
+        self.assertEqual(self.note(disasm.Spec("ARM", 32, "little"), 0xE30A2478, 0xE34D276A, order="little"),
+                         "= 0xd76aa478")  # movw r2, #0xa478; movt r2, #0xd76a
+        self.assertEqual(self.note(disasm.Spec("AArch64", 64, "little"), 0x52800000 | (0x27FA << 5) | 4,
+                                   0x72A00000 | (0xEAA1 << 5) | 4, order="little"),
+                         "= 0xeaa127fa")  # mov w4, #0x27fa; movk w4, #0xeaa1, lsl #16
+        self.assertEqual(self.note(disasm.Spec("RISC-V", 64, "little"), (0xD76AA << 12) | (15 << 7) | 0x37,
+                                   (0x478 << 20) | (15 << 15) | (15 << 7) | 0x1B, order="little"),
+                         "= 0xd76aa478")  # lui a5, 0xd76aa; addiw a5, a5, 0x478
+
+    def test_data_is_not_code(self):
+        self.assertIsNone(disasm.spec_for(noise(70_000, 9), 100))
+
+    @unittest.skipUnless(os.path.exists(SAMPLE), "OpenWrt sample missing")
+    def test_chacha_sigma_in_real_dropbear(self):
+        data = content.Content().get(SAMPLE, "squashfs@0x29d928/usr/sbin/dropbear")
+        spec = disasm.spec_for(data, 0x2F3E8)
+        self.assertEqual(spec.name, "MIPS 32-bit BE")
+        lines = {line.offset: line for line in disasm.around(data, 0x2F3E8, spec)}
+        self.assertEqual((lines[0x2F3E8].mnemonic, lines[0x2F3E8].operands), ("lui", "$v0, 0x6170"))
+        self.assertEqual(lines[0x2F3EC].note, "= 0x61707865 'expa'")
+        self.assertEqual(lines[0x2F410].note, "= 0x6b206574 'te k'")
+
+
 class TestOffline(unittest.TestCase):
     """The app promises that firmware never leaves the computer: it imports nothing that talks to a network."""
 
@@ -177,6 +253,41 @@ class TestWindow(ImageCase):
             window.explorer.select(node)
             self.assertIs(window.editor.currentWidget().node, node)
             self.assertEqual(window.editor.count(), tabs)  # browsing replaces the preview tab
+
+    def wait(self):
+        from PySide6.QtCore import QThreadPool
+        for _ in range(3):
+            QThreadPool.globalInstance().waitForDone(30_000)
+            self.app.processEvents()
+
+    def test_evidence_opens_at_the_finding(self):
+        window = self.window()
+        window.show_result(self.result)
+        library = self.node("/usr/lib/libcrypto.so")
+        window.explorer.select(library)
+        summary = window.editor.currentWidget()
+        summary.select_algorithm("RSA")
+        self.wait()
+        pane = summary.evidence
+        self.assertIs(pane.stack.currentWidget(), pane.tabs)
+        self.assertEqual(len(pane.hex.data), library.record["size"])
+        self.assertEqual(pane.title.text(), "RSA")
+        rsa = next(f for f in library.record["findings"] if f["algorithm"] == "RSA")
+        self.assertEqual(pane.hex.current[0], scan.first_offset(rsa))
+        self.assertIs(pane.tabs.currentWidget(), pane.hex)  # a string or a table is read in hex
+
+    def test_evidence_says_why_when_the_image_is_gone(self):
+        window = self.window()
+        result = scan.ScanResult(dict(self.data, inputs=[dict(self.data["inputs"][0])]))
+        window.show_result(result)
+        result.image = os.path.join(self.dir, "moved-away.bin")
+        library = result.by_path[self.node("/usr/lib/libcrypto.so").path]
+        window.explorer.select(library)
+        summary = window.editor.currentWidget()
+        summary.evidence.show_finding(library, library.record["findings"][0])
+        self.wait()
+        self.assertIs(summary.evidence.stack.currentWidget(), summary.evidence.message)
+        self.assertIn("Cannot read the image", summary.evidence.message.text())
 
     def test_a_real_scan_through_the_worker_process(self):
         from PySide6.QtCore import QEventLoop, QTimer
