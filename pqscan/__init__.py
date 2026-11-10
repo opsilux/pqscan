@@ -1,3 +1,3 @@
 """pqscan: find cryptography inside compiled binaries and firmware, flag what is quantum-vulnerable."""
 
-__version__ = "0.14.0"
+__version__ = "0.15.0"

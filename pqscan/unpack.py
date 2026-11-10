@@ -16,6 +16,7 @@ import zipfile
 import zlib
 from dataclasses import dataclass, field
 
+from . import ext4, jffs2
 from .squashfs import SquashFS, SquashfsError
 
 try:
@@ -189,6 +190,7 @@ def _zstd(data, i, budget):
 
 _UIMAGE = struct.Struct(">7I4B32s")
 _UIMAGE_COMPRESSION = {0: "none", 1: "gzip", 2: "bzip2", 3: "lzma", 4: "lzo", 5: "lz4", 6: "zstd"}
+_UIMAGE_TRAILER = 4096  # payload bytes left after the compressed stream that are worth a search of their own
 
 
 def _uimage(data, i, budget):
@@ -210,11 +212,22 @@ def _uimage(data, i, budget):
     if method == "none":
         budget.charge(len(payload))
         return Region(i, end, label, [Member(f"uimage@0x{i:x}", payload)])
-    stream = inner(payload, 0, budget) if inner else None
-    if stream is None:
+    if inner is None:
         return Region(i, end, label, notes=[f"{label}: {method} payload not unpacked"])
+    stream = inner(payload, 0, budget)
+    if stream is None:
+        # Some vendors wrap a filesystem in a header that names a compression the payload does not use
+        # (Dahua-style camera images: "gzip" around a raw SquashFS). Hand the payload on as it is.
+        budget.charge(len(payload))
+        return Region(i, end, f"{label}: payload is not {method}, read as stored",
+                      [Member(f"uimage@0x{i:x}", payload)])
     stream.members[0].name = f"uimage@0x{i:x}"
-    return Region(i, end, f"{label}: {stream.label.split(': ', 1)[1]}", stream.members)
+    label = f"{label}: {stream.label.split(': ', 1)[1]}"
+    if len(payload) - stream.end >= _UIMAGE_TRAILER:
+        # The header covers more than the compressed kernel: the root filesystem follows inside the same
+        # image. End the region at the kernel so that what follows is searched like any other data.
+        end = start + stream.end
+    return Region(i, end, label, stream.members)
 
 
 def _squashfs(data, i, budget):
@@ -252,6 +265,88 @@ def _squashfs_members(fs, start, files, damaged, budget, notes):
         yield Member(f"squashfs@0x{start:x}{path}", content)
     if damaged is not None:
         notes.append(f"squashfs@0x{start:x}: directory tree damaged ({damaged}); listing stopped")
+
+
+def _ext4_candidates(data):
+    """The two magic bytes sit 0x438 bytes into the filesystem; the rest of the superblock must make sense."""
+    i = data.find(b"\x53\xef", 0x438)
+    while i >= 0:
+        if ext4.superblock_ok(data, i - 0x438):
+            yield i - 0x438
+        i = data.find(b"\x53\xef", i + 1)
+
+
+def _ext4(data, i, budget):
+    try:
+        fs = ext4.Ext4(data, i)
+        files = []
+        for path, inode in fs.walk():
+            files.append((path, inode))
+            if len(files) >= MAX_MEMBERS:
+                break
+    except ext4.Ext4Error as exc:
+        if not ext4.superblock_ok(data, i):
+            return None
+        return Region(i, i + 2048, f"ext filesystem @0x{i:x} (not unpacked)", notes=[f"ext filesystem @0x{i:x}: {exc}"])
+    label = f"{fs.kind} @0x{i:x}, {len(files)} files" + (f" (label '{fs.label}')" if fs.label else "")
+    region = Region(i, i + max(fs.bytes_used, 2048), label, count=len(files))
+    region.members = _ext4_members(fs, i, files, budget, region.notes)
+    return region
+
+
+def _ext4_members(fs, start, files, budget, notes):
+    failed = 0
+    for path, inode in files:
+        budget.charge(inode.size)
+        try:
+            content = fs.read(inode)
+        except ext4.Ext4Error as exc:
+            failed += 1
+            if failed <= 5:
+                notes.append(f"ext4@0x{start:x}{path}: {exc}")
+            continue
+        yield Member(f"ext4@0x{start:x}{path}", content)
+    if failed > 5:
+        notes.append(f"ext4@0x{start:x}: {failed} files could not be read")
+
+
+def _jffs2_header_ok(data, i):
+    return jffs2.byte_order(data, i) is not None
+
+
+def _jffs2(data, i, budget):
+    try:
+        fs = jffs2.Jffs2(data, i)
+    except jffs2.Jffs2Error:
+        return None
+    files = fs.files()
+    if not files:
+        return None  # stray nodes: nothing to name
+    order = "little" if fs.order == "<" else "big"
+    methods = ", ".join(sorted(fs.methods)) or "no data"
+    region = Region(i, fs.end, f"jffs2 ({order}-endian; {methods}) @0x{i:x}, {len(files)} files",
+                    count=min(len(files), MAX_MEMBERS))
+    if fs.damaged:
+        region.notes.append(f"jffs2@0x{i:x}: {fs.damaged} damaged node(s) skipped")
+    region.members = _jffs2_members(fs, i, files[:MAX_MEMBERS], budget, region.notes)
+    return region
+
+
+def _jffs2_members(fs, start, files, budget, notes):
+    unsupported = set()
+    for path, inode, size in files:
+        budget.charge(size)
+        try:
+            content = fs.read_file(inode)
+        except jffs2.Jffs2Error as exc:
+            if "not supported" in str(exc):
+                unsupported.add(str(exc))
+            else:
+                notes.append(f"jffs2@0x{start:x}{path}: {exc}")
+            continue
+        yield Member(f"jffs2@0x{start:x}{path}", content)
+    for reason in sorted(unsupported):
+        notes.append(f"jffs2@0x{start:x}: some files not read: {reason}")
 
 
 def _zip(data, i, budget):
@@ -300,6 +395,13 @@ def _tar_header_ok(block):
     except ValueError:
         return False
     return stored == sum(block) - sum(block[148:156]) + 8 * 32
+
+
+def _old_tar_at_start(data):
+    """Tar archives written before POSIX carry no 'ustar' mark; the header checksum is all there is to
+    go by, so they are only accepted where a file begins."""
+    if data[257:262] != b"ustar" and data[:1] not in (b"", b"\0") and _tar_header_ok(data[:512]):
+        yield 0
 
 
 def _tar(data, i, budget):
@@ -497,6 +599,9 @@ _FORMATS = [
     ("squashfs", _positions(b"hsqs"), _squashfs),
     ("zip", _positions(b"PK\x03\x04"), _zip),
     ("tar", _positions(b"ustar", shift=257), _tar),
+    ("tar", _old_tar_at_start, _tar),
+    ("ext4", _ext4_candidates, _ext4),
+    ("jffs2", _matches(rb"\x85\x19|\x19\x85", _jffs2_header_ok), _jffs2),
     ("cpio", _matches(rb"07070[12]"), _cpio),
     ("xz", _positions(b"\xfd7zXZ\x00"), _xz),
     ("gzip", _positions(b"\x1f\x8b\x08"), _gzip),

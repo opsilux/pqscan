@@ -1,4 +1,4 @@
-"""Builders for synthetic test inputs: noise, SquashFS images, cpio archives, U-Boot images, ELF files."""
+"""Builders for synthetic test inputs: noise, SquashFS and JFFS2 images, cpio archives, U-Boot images, ELF files."""
 
 import lzma
 import random
@@ -45,6 +45,240 @@ def make_uimage(payload, name="Linux-test", compression=3):
                                    zlib.crc32(payload), 5, 5, 2, compression, name.encode()))
     struct.pack_into(">I", header, 4, zlib.crc32(bytes(header)))
     return bytes(header) + payload
+
+
+# ---------------------------------------------------------------- JFFS2 writer
+
+def jffs2_crc(data):
+    return (zlib.crc32(data, 0xFFFFFFFF) ^ 0xFFFFFFFF) & 0xFFFFFFFF
+
+
+def rtime_pack(data):
+    """The simplest valid 'rtime' stream: every byte followed by a repeat count of zero."""
+    return bytes(b for value in data for b in (value, 0))
+
+
+def make_jffs2(files, order="little", compression="zlib", page=4096, erase_block=0x10000, deleted=(),
+               rewritten=None):
+    """A JFFS2 image as mkfs.jffs2 lays it out: clean markers, directory entries, one inode node per page.
+
+    `deleted` paths get a later directory entry that unlinks them; `rewritten` maps a path to older content
+    whose nodes are written first, at lower versions, so that the newer content must win."""
+    o = "<" if order == "little" else ">"
+    methods = {"none": (0, lambda b: b), "zlib": (6, zlib.compress), "rtime": (2, rtime_pack)}
+    method, pack = methods[compression]
+    out = bytearray()
+
+    def node(kind, body_without_crcs, crcs, tail=b""):
+        """Header, body, then the node's checksums and its name or data; padded to four bytes."""
+        total = 12 + len(body_without_crcs) + 4 * len(crcs) + len(tail)
+        head = struct.pack(o + "HHI", 0x1985, kind, total)
+        head += struct.pack(o + "I", jffs2_crc(head))
+        first = head + body_without_crcs
+        values = [jffs2_crc(first) if value is None else value for value in crcs]
+        blob = first + struct.pack(o + f"{len(values)}I", *values) + tail
+        if len(out) % erase_block + len(blob) > erase_block:  # nodes never cross an erase block
+            out.extend(b"\xff" * (-len(out) % erase_block))
+        if len(out) % erase_block == 0:
+            marker = struct.pack(o + "HHI", 0x1985, 0x2003, 12)
+            out.extend(marker + struct.pack(o + "I", jffs2_crc(marker)))
+        out.extend(blob + b"\xff" * (-len(blob) % 4))
+
+    inodes, versions, next_inode = {"": 1}, {}, [2]
+
+    def bump(key):
+        versions[key] = versions.get(key, 0) + 1
+        return versions[key]
+
+    def dirent(parent, name, inode, kind):
+        name = name.encode()
+        body = struct.pack(o + "IIIIBBH", parent, bump(("dir", parent)), inode, 0, len(name), kind, 0)
+        node(0xE001, body, [None, jffs2_crc(name)], name)
+
+    def inode_node(inode, mode, size, offset=0, data=b""):
+        packed = pack(data) if data else b""
+        used = method if data else 0
+        if data and len(packed) >= len(data) and compression != "rtime":
+            packed, used = data, 0
+        body = struct.pack(o + "IIIHHIIIIIIIBBH", inode, bump(("ino", inode)), mode, 0, 0, size, 0, 0, 0, offset,
+                           len(packed), len(data), used, 0, 0)
+        node(0xE002, body, [jffs2_crc(packed), None], packed)
+
+    def directory(path):
+        if path not in inodes:
+            parent, _, name = path.rpartition("/")
+            parent_inode = directory(parent)
+            inodes[path] = next_inode[0]
+            next_inode[0] += 1
+            dirent(parent_inode, name, inodes[path], 4)
+            inode_node(inodes[path], 0o040755, 0)
+        return inodes[path]
+
+    def write(inode, content):
+        if not content:
+            inode_node(inode, 0o100644, 0)
+        for offset in range(0, len(content), page):
+            inode_node(inode, 0o100644, len(content), offset, content[offset:offset + page])
+
+    for path, content in files.items():
+        parent, _, name = path.rpartition("/")
+        parent_inode = directory(parent)
+        inode = next_inode[0]
+        next_inode[0] += 1
+        dirent(parent_inode, name, inode, 8)
+        if rewritten and path in rewritten:
+            write(inode, rewritten[path])
+        write(inode, content)
+    for path in deleted:
+        parent, _, name = path.rpartition("/")
+        dirent(inodes[parent], name, 0, 0)
+    out.extend(b"\xff" * (-len(out) % erase_block))
+    return bytes(out)
+
+
+# ---------------------------------------------------------------- ext2 / ext4 writer
+
+def make_ext4(files, block_size=1024, extents=True, wide=False, scatter=False, label="rootfs"):
+    """A one-group ext filesystem image. `extents` chooses ext4 extent trees or the ext2 block map;
+    `wide` turns on 64-bit group descriptors; `scatter` leaves a gap after every data block, so that files
+    need many extents (more than four puts them in a tree of depth one). Blocks of zeros become holes."""
+    bs, inode_size, inode_count = block_size, 256, 128
+    first = 1 if bs == 1024 else 0
+    table_at = first + 4
+    table_blocks = -(-inode_count * inode_size // bs)
+    blocks = {}                       # block number -> bytes
+    next_block = [table_at + table_blocks]
+    inodes = {}                       # number -> raw inode
+
+    def allocate(content=b""):
+        number = next_block[0]
+        next_block[0] += 2 if scatter else 1
+        blocks[number] = content.ljust(bs, b"\0")
+        return number
+
+    def store(content):
+        """Blocks of one file: {logical block: physical block}, skipping holes."""
+        mapping = {}
+        for logical in range(-(-len(content) // bs)):
+            piece = content[logical * bs:(logical + 1) * bs]
+            if piece.strip(b"\0") or logical == 0:
+                mapping[logical] = allocate(piece)
+        return mapping
+
+    def extent_field(mapping):
+        runs = []
+        for logical, physical in sorted(mapping.items()):
+            if runs and runs[-1][0] + runs[-1][2] == logical and runs[-1][1] + runs[-1][2] == physical:
+                runs[-1][2] += 1
+            else:
+                runs.append([logical, physical, 1])
+        leaves = b"".join(struct.pack("<IHHI", l, n, p >> 32, p & 0xFFFFFFFF) for l, p, n in runs)
+        if len(runs) <= 4:
+            return (struct.pack("<4HI", 0xF30A, len(runs), 4, 0, 0) + leaves).ljust(60, b"\0")
+        per_leaf, index = (bs - 12) // 12, b""
+        for n in range(0, len(runs), per_leaf):
+            part = runs[n:n + per_leaf]
+            leaf = allocate(struct.pack("<4HI", 0xF30A, len(part), per_leaf, 0, 0) + leaves[12 * n:12 * (n + per_leaf)])
+            index += struct.pack("<IIHH", part[0][0], leaf & 0xFFFFFFFF, leaf >> 32, 0)
+        assert len(index) <= 48, "the fixture writes extent trees of depth one only"
+        return (struct.pack("<4HI", 0xF30A, len(index) // 12, 4, 1, 0) + index).ljust(60, b"\0")
+
+    def map_field(mapping, count):
+        per = bs // 4
+        numbers = [mapping.get(n, 0) for n in range(count)]
+
+        def table(entries):
+            return allocate(struct.pack(f"<{len(entries)}I", *entries)) if any(entries) else 0
+
+        field = numbers[:12] + [0] * (12 - len(numbers[:12]))
+        single = numbers[12:12 + per]
+        field.append(table(single) if single else 0)
+        double = numbers[12 + per:12 + per + per * per]
+        field.append(table([table(double[n:n + per]) for n in range(0, len(double), per)]) if double else 0)
+        field.append(0)
+        return struct.pack("<15I", *field)
+
+    def inode(number, mode, content):
+        mapping = store(content)
+        count = -(-len(content) // bs)
+        field = extent_field(mapping) if extents else map_field(mapping, count)
+        raw = bytearray(inode_size)
+        struct.pack_into("<HHI", raw, 0, mode, 0, len(content) & 0xFFFFFFFF)
+        struct.pack_into("<I", raw, 32, 0x80000 if extents else 0)
+        raw[40:100] = field
+        struct.pack_into("<I", raw, 108, len(content) >> 32)
+        struct.pack_into("<H", raw, 26, 1)
+        inodes[number] = bytes(raw)
+
+    tree = {"": {}}                   # directory path -> {name: (inode number, is directory)}
+    numbers = {"": 2}
+    next_inode = [11]
+
+    def directory(path):
+        if path not in tree:
+            parent, _, name = path.rpartition("/")
+            directory(parent)
+            tree[path] = {}
+            numbers[path] = next_inode[0]
+            next_inode[0] += 1
+            tree[parent][name] = (numbers[path], True)
+        return path
+
+    contents = {}
+    for path, content in files.items():
+        parent, _, name = path.rpartition("/")
+        directory(parent)
+        tree[parent][name] = (next_inode[0], False)
+        contents[next_inode[0]] = content
+        next_inode[0] += 1
+    for path, children in tree.items():
+        parent = path.rpartition("/")[0] if path else ""
+        records = [(numbers[path], b".", 2), (numbers[parent], b"..", 2)]
+        records += [(number, name.encode(), 2 if is_dir else 1) for name, (number, is_dir) in sorted(children.items())]
+        out, block = bytearray(), bytearray()
+        for n, (number, name, kind) in enumerate(records):
+            record = struct.pack("<IHBB", number, (8 + len(name) + 3) & ~3, len(name), kind) + name
+            record = record.ljust((8 + len(name) + 3) & ~3, b"\0")
+            if len(block) + len(record) > bs:
+                out += _close_directory_block(block, bs)
+                block = bytearray()
+            block += record
+        out += _close_directory_block(block, bs)
+        inode(numbers[path], 0o040755, bytes(out))
+    for number, content in contents.items():  # after the directories: an image cut short keeps its tree
+        inode(number, 0o100644, content)
+
+    total = next_block[0]
+    image = bytearray(total * bs)
+    for number, content in blocks.items():
+        image[number * bs:(number + 1) * bs] = content
+    for number, raw in inodes.items():
+        at = table_at * bs + (number - 1) * inode_size
+        image[at:at + inode_size] = raw
+    sb = bytearray(1024)
+    struct.pack_into("<7I", sb, 0, inode_count, total, 0, 0, 0, first, bs.bit_length() - 11)
+    struct.pack_into("<3I", sb, 32, 8 * bs, 8 * bs, inode_count)
+    struct.pack_into("<HH", sb, 56, 0xEF53, 1)
+    struct.pack_into("<I", sb, 76, 1)
+    struct.pack_into("<IH", sb, 84, 11, inode_size)
+    struct.pack_into("<II", sb, 92, 0, 0x2 | (0x40 if extents else 0) | (0x80 if wide else 0))
+    sb[120:120 + len(label)] = label.encode()
+    struct.pack_into("<H", sb, 254, 64 if wide else 0)
+    image[1024:2048] = sb
+    descriptor = bytearray(64 if wide else 32)
+    struct.pack_into("<III", descriptor, 0, first + 2, first + 3, table_at)
+    image[(first + 1) * bs:(first + 1) * bs + len(descriptor)] = descriptor
+    return bytes(image)
+
+
+def _close_directory_block(block, block_size):
+    """The last record of a directory block reaches to the end of the block."""
+    last, pos = 0, 0
+    while pos < len(block):
+        last = pos
+        pos += struct.unpack_from("<H", block, pos + 4)[0]
+    struct.pack_into("<H", block, last + 4, block_size - last)
+    return bytes(block).ljust(block_size, b"\0")
 
 
 # ---------------------------------------------------------------- ELF

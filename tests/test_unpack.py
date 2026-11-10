@@ -132,6 +132,38 @@ class TestFormats(UnpackCase):
         self.assertCrypto(kernel_result)
         self.assertIn("uImage 'Linux-test'", results[0].unpacked[0])
 
+    def test_uimage_that_covers_kernel_and_root_filesystem(self):
+        # one header for the whole image: compressed kernel, padding, then the SquashFS
+        kernel = noise(5000, 3) + b"Linux version 3.4.113 (builder@buildhost) #2 SMP\0" + crypto_payload()
+        packed = lzma.compress(kernel, format=lzma.FORMAT_ALONE)
+        squash = make_squashfs({"/usr/lib/libcrypto.so": crypto_payload(9)}, compression="xz")
+        payload = packed + b"\xff" * (-(64 + len(packed)) % 8192) + squash
+        blob = make_uimage(payload)
+        results = self.scan(blob)
+        self.assertEqual(self.member(results, "uimage@0x0").label, "Linux kernel 3.4.113")
+        library = [r for r in results if r.inner and r.inner.endswith("/usr/lib/libcrypto.so")]
+        self.assertEqual(len(library), 1, [r.inner for r in results])
+        self.assertTrue(library[0].inner.startswith("squashfs@0x"), library[0].inner)
+        self.assertCrypto(library[0])
+        self.assertEqual(hashlib.sha256(read_member(blob, library[0].inner)).hexdigest(), library[0].sha256)
+
+    def test_uimage_whose_payload_is_not_what_the_header_says(self):
+        # camera update packages: the header says gzip, the payload is a SquashFS as it is
+        squash = make_squashfs({"/usr/lib/libcrypto.so": crypto_payload(9)}, compression="xz")
+        blob = noise(128, 1) + make_uimage(squash, name="romfs", compression=1)
+        results = self.scan(blob)
+        library = [r for r in results if r.inner and r.inner.endswith("/usr/lib/libcrypto.so")]
+        self.assertEqual(len(library), 1, [r.inner for r in results])
+        self.assertEqual(library[0].inner, "uimage@0x80!squashfs@0x0/usr/lib/libcrypto.so")
+        self.assertCrypto(library[0])
+        self.assertIn("payload is not gzip", results[0].unpacked[0])
+        self.assertEqual(hashlib.sha256(read_member(blob, library[0].inner)).hexdigest(), library[0].sha256)
+
+    def test_uimage_with_a_compression_that_is_not_supported_is_left_alone(self):
+        results = self.scan(make_uimage(noise(4096, 7), compression=4))
+        self.assertTrue(any("lzo payload not unpacked" in note for note in results[0].notes), results[0].notes)
+        self.assertEqual([r.inner for r in results if r.inner], [])
+
     def test_squashfs_in_firmware(self):
         image = make_squashfs({"/usr/lib/libcrypto.so": crypto_payload(), "/etc/banner": b"hello\n"},
                               compression="xz")
