@@ -7,7 +7,7 @@ studies and integrations read.
 from collections import Counter
 from datetime import datetime, timezone
 
-from . import __version__, linkage, policy
+from . import __version__, linkage, policy, support
 from . import signatures as sig
 
 
@@ -93,12 +93,20 @@ def _file(r, min_confidence):
         "sha256": r.sha256,
         "duplicate_of": r.duplicate_of,
         "libraries": dict(r.libraries),
+        "library_support": {name: support.as_dict(found) for name, found in support.for_libraries(r.libraries).items()},
         "keys": _keys(r.keys),
         "linking": _linking(r),
         "findings": [_finding(f, min_confidence, r)
                      for f in sorted(r.filtered(min_confidence), key=lambda f: (sig.RISK_ORDER.index(f.algorithm.risk),
                                                                                 f.algorithm.name))],
     }
+
+
+def library_support(results, today=None):
+    """[(Support, number of files)] for every library branch with a known end of support, ended ones first,
+    then the longest out of support."""
+    counts = Counter(found for r in results for found in support.for_libraries(r.libraries, today).values())
+    return sorted(counts.items(), key=lambda kv: (not kv[0].ended, kv[0].end is None, str(kv[0].end), kv[0].text))
 
 
 def algorithm_counts(scans, min_confidence):
@@ -139,6 +147,8 @@ def to_json(scans, min_confidence="medium", rulebook=None, all_files=False):
             1 for r in everything if r.worst_risk(min_confidence) == sig.QUANTUM_VULNERABLE),
         "algorithms": dict(counts.most_common()),
         "keys": {label: n for label, (_, n) in sorted(sized.items(), key=lambda kv: (-kv[1][1], kv[0]))},
+        "library_support": [dict(support.as_dict(found), library=found.library, files=n)
+                            for found, n in library_support(everything)],
     }
     if rulebook:
         summary["policy"] = {

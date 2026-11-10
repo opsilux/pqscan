@@ -182,6 +182,9 @@ def print_container(results, min_confidence, details, out):
         for lib, descs in sorted(libraries.items()):
             print(f"      {lib:<30} " + ", ".join(f"{d} (x{n})" if n > 1 else d for d, n in descs.most_common(4)),
                   file=out)
+        for found, n in report.library_support(results):
+            mark = "!" if found.ended else " "
+            print(f"    {mark} {found.text} ({n} file{'s' if n > 1 else ''})", file=out)
     signed = Counter(f.algorithm.name for r in results for f in r.filtered(min_confidence, signing=True))
     for name, n in signed.items():
         print(f"   #  SIGNED WITH {name}: {n} file(s)", file=out)

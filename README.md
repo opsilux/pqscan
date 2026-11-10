@@ -182,6 +182,21 @@ The same links appear on all six CPUs (MIPS big- and little-endian, ARMv7, AArch
 
 What "uses" means, and what is not seen: an import shows that a program means to call a function, not that the call runs, or with which key. A library opened with `dlopen()` is linked only when the program carries its file name. Not linked: plug-ins found by listing a folder (rpcd and ucode modules), interpreted code (Lua, shell, ucode), statically linked code (reported as such: its cryptography is its own), and the kernel's own crypto API. PE and Mach-O imports are not read yet.
 
+### Libraries out of support
+
+A library names itself in a firmware image by a version banner (`OpenSSL 1.0.1c 10 May 2012`) or only by a file name (`libcrypto.so.1.0.0`). pqscan matches both against the release branches of the library and says until when its publisher fixed that branch, or will:
+
+```
+   i  LIBRARIES
+      Dropbear SSH                   SSH-2.0-dropbear_2013.62
+      OpenSSL                        libcrypto.so.1.0.0 (x13), OpenSSL 1.0.1c 10 May 2012 (x2)
+    ! OpenSSL 1.0.1: support ended 2016-12-31 (2 files)
+    ! OpenSSL 1.0.0 to 1.0.2: support ended 2019-12-31 at the latest (13 files)
+      Dropbear 2013.62: released in 2013 (1 file)
+```
+
+A file name serves several branches, so it gives a range and the date of the last of them. The dates are the publishers' own (OpenSSL: the vulnerability pages and the release strategy; mbed TLS: `BRANCHES.md` in its source tree); where they are listed, with the day they were checked, is at the top of `pqscan/support.py`. Dropbear has no supported branches, only a newest release, so only the year of the release is given. A library or branch without a published date gets no verdict. In JSON the same is `library_support`, per file and in the summary. The HTML and PDF reports do not show it yet.
+
 ### Constants built by machine instructions
 
 A RISC instruction is 32 bits wide, so it cannot carry a 32-bit constant. The compiler builds the constant from parts, and it never appears in the file as four contiguous bytes. On big-endian MIPS, for example, Dropbear's ChaCha20 constant "expand 32-byte k" exists only as four pairs like `lui $v0, 0x6170` + `addiu $v0, $v0, 0x7865`, and a byte search finds no ChaCha20 at all.
