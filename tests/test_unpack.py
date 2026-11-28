@@ -276,6 +276,7 @@ class TestReadMember(UnpackCase):
         self.assertEqual((counts["squashfs"], counts["zip"], counts["cpio"]), (3, 2, 2))
 
 
+@unittest.skipUnless(os.path.exists(SAMPLE), "OpenWrt sample not downloaded (see docs/tested-on.md)")
 class TestRealOpenWrtImage(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

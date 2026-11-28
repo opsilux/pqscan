@@ -15,6 +15,10 @@ from tests.fixtures import crypto_payload
 
 
 def _installed_browser():
+    """The browser the real-print tests use; none when PQSCAN_NO_BROWSER_TESTS is set (CI runners whose
+    browsers cannot start their sandbox)."""
+    if os.environ.get("PQSCAN_NO_BROWSER_TESTS"):
+        return None
     try:
         return pdf.find_browser()
     except pdf.PdfError:

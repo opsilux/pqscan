@@ -15,10 +15,16 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
-        python: ["3.9", "3.13"]
+        python: ["3.10", "3.13"]
+        include:
+          - os: windows-latest
+            python: "3.9"
+    env:
+      # the Linux runner's browsers cannot start their sandbox, so the tests that print a real PDF are skipped there
+      PQSCAN_NO_BROWSER_TESTS: ${{ matrix.os == 'ubuntu-latest' && '1' || '' }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python }}
       - name: Install
