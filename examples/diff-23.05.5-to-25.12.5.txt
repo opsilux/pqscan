@@ -1,0 +1,167 @@
+old: openwrt-23.05.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin
+     firmware: OpenWrt 23.05.5 (r24106-10cc5fcd00), target ath79/generic, board tplink_archer-c7-v2
+     1,053 items, cryptography in 28
+new: openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin
+     firmware: OpenWrt 25.12.5 (r33051-f5dae5ece4), target ath79/generic, board tplink_archer-c7-v2
+     1,196 items, cryptography in 32
+
+ALGORITHMS (files using it: old -> new)
+  !! QUANTUM-VULNERABLE
+     DH                               3 -> 3
+                                              - diffie-hellman-group14-sha1
+     ECC (generic)                    5 -> 5
+                                              + public key (decoded): OID id-ecPublicKey
+     ECC P-256                        2 -> 3
+                                              + public key (decoded): OID prime256v1
+                                              + public key: ECC P-256
+     ECC P-384                        2 -> 2
+     ECC P-521                        1 -> 2
+                                              + certificate (decoded): OID secp521r1
+                                              + certificate: ECC P-521
+     ECC secp256k1                    1 -> 1
+     ECDH                             3 -> 3
+     ECDSA                            2 -> 2
+     Ed25519                          3 -> 3
+     RSA                              5 -> 5
+     X25519                           1 -> 1
+  !  CLASSICALLY WEAK
+     Blowfish                         2 -> 1
+     DES/3DES                         2 -> 3
+     MD5                             14 -> 13
+                                              - MD5_Init
+                                              - MD5_Update
+                                              - imports mbedtls_md5*
+   - RC4                              1 -> 0    /usr/sbin/wpad
+     SHA-1                            8 -> 5
+                                              - SHA1_Init
+                                              - SHA1_Update
+                                              - hmac(sha1
+                                              - imports mbedtls_sha1*
+  ~  REVIEW
+     AES                              4 -> 5
+   + AES-128                          0 -> 1    /usr/lib/libmbedcrypto.so.3.6.6
+  ok QUANTUM-RESISTANT
+   + AES-256                          0 -> 1    /usr/lib/libmbedcrypto.so.3.6.6
+   + NTRU Prime (sntrup761)           0 -> 1    /usr/sbin/dropbear
+     SHA-256                          8 -> 7
+                                              - imports mbedtls_sha256*
+     SHA-3/Keccak                     1 -> 3
+                                              + sha3-224-generic
+                                              + sha3-256-generic
+                                              + sha3-384-generic
+                                              + sha3-512-generic
+     SHA-512                          7 -> 7
+                                              - imports mbedtls_sha512*
+     Salsa20/ChaCha20                 3 -> 3
+  i  INFO
+     Embedded public key              1 -> 2
+                                              + PUBLIC KEY (PEM block)
+     X.509 certificate                1 -> 1
+
+LIBRARIES
+   mbed TLS             - libmbedcrypto.so.7, libmbedtls.so.14, libmbedx509.so.1
+                        + libmbedcrypto.so.16, libmbedtls.so.21, libmbedx509.so.7
+
+WHO IMPORTS IT (files importing each algorithm: old -> new)
+  !! QUANTUM-VULNERABLE
+     DH                               1 -> 1
+     ECC (generic)                    3 -> 2
+                                              - /usr/lib/libmbedtls.so.3.6.6  (stopped importing it)
+     ECDH                             2 -> 2
+     RSA                              2 -> 2
+  !  CLASSICALLY WEAK
+     MD5                              9 -> 7
+                                              - /bin/opkg  (file removed)
+                                              - /usr/lib/libmbedtls.so.3.6.6  (stopped importing it)
+   - RC4                              1 -> 0    no file imports it any more
+                                              - /usr/sbin/wpad  (stopped importing it)
+   - SHA-1                            2 -> 0    no file imports it any more; still in the code of 5 files
+                                              - /usr/lib/libmbedtls.so.3.6.6  (stopped importing it)
+                                              - /usr/lib/libmbedx509.so.3.6.6  (stopped importing it)
+  ~  REVIEW
+     AES                              1 -> 1
+  ok QUANTUM-RESISTANT
+   - SHA-256                          1 -> 0    no file imports it any more; still in the code of 7 files
+                                              - /usr/lib/libmbedtls.so.3.6.6  (stopped importing it)
+   - SHA-512                          1 -> 0    no file imports it any more; still in the code of 7 files
+                                              - /usr/lib/libmbedtls.so.3.6.6  (stopped importing it)
+
+FILES WITH CRYPTOGRAPHY CHANGES: 24
+  gone     /bin/opkg
+             - MD5                            classically-weak
+             - SHA-256                        quantum-resistant
+  new      /etc/apk/keys/openwrt-25.12.pem
+             + ECC (generic)                  quantum-vulnerable
+             + ECC P-256                      quantum-vulnerable
+             + Embedded public key            info
+  new      /etc/opkg/keys/8a11255d14aef6c8
+             + Ed25519                        quantum-vulnerable
+             + Embedded public key            info
+  gone     /etc/opkg/keys/b5043e70f9a75cde
+             - Ed25519                        quantum-vulnerable
+             - Embedded public key            info
+  changed  /etc/ssl/certs/ca-certificates.crt
+             + ECC P-521                      quantum-vulnerable
+  renamed  /lib/libubox.so.20230523 -> /lib/libubox.so.20260213
+               (cryptography unchanged)
+  changed  /lib/libustream-ssl.so
+             ~ mbed TLS: libmbedtls.so.14 -> libmbedtls.so.21
+  renamed  /lib/modules/5.15.167/drbg.ko -> /lib/modules/6.12.94/drbg.ko
+             - SHA-1                          classically-weak
+  renamed  /lib/modules/5.15.167/jitterentropy_rng.ko -> /lib/modules/6.12.94/jitterentropy_rng.ko
+             + SHA-3/Keccak                   quantum-resistant
+  renamed  /lib/modules/5.15.167/mac80211.ko -> /lib/modules/6.12.94/mac80211.ko
+               (cryptography unchanged)
+  new      /lib/modules/6.12.94/modules.builtin.modinfo
+             + AES                            review
+  new      /lib/modules/6.12.94/sha3_generic.ko
+             + SHA-3/Keccak                   quantum-resistant
+  renamed  /lib/modules/5.15.167/sha512_generic.ko -> /lib/modules/6.12.94/sha512_generic.ko
+               (cryptography unchanged)
+  new      /usr/bin/apk
+             ~ mbed TLS: (none) -> libmbedcrypto.so.16
+  renamed  /usr/lib/libmbedcrypto.so.2.28.9 -> /usr/lib/libmbedcrypto.so.3.6.6
+             + AES-128                        review
+             + AES-256                        quantum-resistant
+             - Blowfish                       classically-weak
+             ~ mbed TLS: libmbedcrypto.so.7 -> libmbedcrypto.so.16
+  renamed  /usr/lib/libmbedtls.so.2.28.9 -> /usr/lib/libmbedtls.so.3.6.6
+             - ECC (generic)                  quantum-vulnerable
+             - MD5                            classically-weak
+             - SHA-1                          classically-weak
+             - SHA-256                        quantum-resistant
+             - SHA-512                        quantum-resistant
+             ~ mbed TLS: libmbedx509.so.1 -> libmbedx509.so.7
+  renamed  /usr/lib/libmbedx509.so.2.28.9 -> /usr/lib/libmbedx509.so.3.6.6
+             - SHA-1                          classically-weak
+             ~ mbed TLS: libmbedcrypto.so.7 -> libmbedcrypto.so.16
+  new      /usr/lib/ucode/digest.so
+             + MD5                            classically-weak
+             + SHA-1                          classically-weak
+             + SHA-256                        quantum-resistant
+             + SHA-512                        quantum-resistant
+  changed  /usr/sbin/dnsmasq
+             - SHA-256                        quantum-resistant
+  changed  /usr/sbin/dropbear
+             + NTRU Prime (sntrup761)         quantum-resistant
+             - SHA-1                          classically-weak
+             - DH: diffie-hellman-group14-sha1
+  changed  /usr/sbin/pppd
+             + DES/3DES                       classically-weak
+             - MD5: MD5_Init
+             - MD5: MD5_Update
+             - SHA-1: SHA1_Init
+             - SHA-1: SHA1_Update
+  changed  /usr/sbin/px5g
+             ~ mbed TLS: libmbedtls.so.14 -> libmbedtls.so.21
+  changed  /usr/sbin/wpad
+             - RC4                            classically-weak
+             ~ mbed TLS: libmbedcrypto.so.7 -> libmbedcrypto.so.16
+  changed  lzma [Linux kernel 5.15.167 -> Linux kernel 6.12.94]
+             + SHA-256                        quantum-resistant
+  11 file(s) with cryptography unchanged
+
+POST-QUANTUM READINESS: progress; still quantum-vulnerable
+   + post-quantum algorithms added: NTRU Prime (sntrup761)
+   items using quantum-vulnerable crypto: 8 -> 9
+   still in use: DH, ECC (generic), ECC P-256, ECC P-384, ECC P-521, ECC secp256k1, ECDH, ECDSA, Ed25519, RSA, X25519

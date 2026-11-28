@@ -1,0 +1,5271 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "serialNumber": "urn:uuid:3406b4b5-27a3-48d5-9578-35840c3fa6df",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-11-28T15:10:40+00:00",
+    "tools": {
+      "components": [
+        {
+          "type": "application",
+          "name": "pqscan",
+          "version": "0.17.0"
+        }
+      ]
+    }
+  },
+  "components": [
+    {
+      "type": "file",
+      "bom-ref": "file-0",
+      "name": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "30df338072afb306681f638d9ff3eb07f5f7fdc84cb4ea8c38f0d77eba41ca7f"
+        }
+      ],
+      "properties": [
+        {
+          "name": "pqscan:file-type",
+          "value": "firmware image"
+        },
+        {
+          "name": "pqscan:firmware",
+          "value": "OpenWrt 25.12.5 (r33051-f5dae5ece4), target ath79/generic, board tplink_archer-c7-v2"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "file-1",
+      "name": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!lzma@0x200",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f46be29cdd700e8c9598668ec372463585a0f7fa18b1bdc91ce3835e2d2e06ca"
+        }
+      ],
+      "properties": [
+        {
+          "name": "pqscan:file-type",
+          "value": "raw MIPS BE code"
+        },
+        {
+          "name": "pqscan:recognised-as",
+          "value": "Linux kernel 6.12.94"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-1-crypto-0",
+      "name": "AES",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "block-cipher"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!lzma@0x200",
+            "offset": 7819296,
+            "additionalContext": "constant: AES S-box"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!lzma@0x200",
+            "offset": 7819040,
+            "additionalContext": "constant: AES inverse S-box"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!lzma@0x200",
+            "offset": 7811200,
+            "additionalContext": "constant: AES T-table (Te0)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!lzma@0x200",
+            "offset": 8869032,
+            "additionalContext": "string: aes-generic"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "review"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "high"
+        },
+        {
+          "name": "pqscan:recommendation",
+          "value": "Key size unknown: AES-256 is quantum-safe, AES-128 is weakened by Grover"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-1-crypto-1",
+      "name": "SHA-256",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "hash",
+          "nistQuantumSecurityLevel": 2
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!lzma@0x200",
+            "offset": 7820576,
+            "additionalContext": "constant: SHA-256 round constants"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!lzma@0x200",
+            "offset": 7820576,
+            "additionalContext": "constant: SHA-256 constants as immediates (64/64)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!lzma@0x200",
+            "offset": 7820580,
+            "additionalContext": "constant: SHA-256 constants as immediates (64/64)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!lzma@0x200",
+            "offset": 7820584,
+            "additionalContext": "constant: SHA-256 constants as immediates (64/64)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!lzma@0x200",
+            "offset": 3229492,
+            "additionalContext": "constant: SHA-256/BLAKE2s initial values built by MIPS instructions (8/8)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!lzma@0x200",
+            "offset": 3229504,
+            "additionalContext": "constant: SHA-256/BLAKE2s initial values built by MIPS instructions (8/8)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!lzma@0x200",
+            "offset": 3229516,
+            "additionalContext": "constant: SHA-256/BLAKE2s initial values built by MIPS instructions (8/8)"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "quantum-resistant"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "high"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-1-crypto-2",
+      "name": "SHA-1",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "hash",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!lzma@0x200",
+            "offset": 3235080,
+            "additionalContext": "constant: SHA-1 round constants built by MIPS instructions (4/4)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!lzma@0x200",
+            "offset": 3235360,
+            "additionalContext": "constant: SHA-1 round constants built by MIPS instructions (4/4)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!lzma@0x200",
+            "offset": 3235536,
+            "additionalContext": "constant: SHA-1 round constants built by MIPS instructions (4/4)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!lzma@0x200",
+            "offset": 3235964,
+            "additionalContext": "constant: SHA-1/RIPEMD-160 initial values built by MIPS instructions (5/5)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!lzma@0x200",
+            "offset": 3235976,
+            "additionalContext": "constant: SHA-1/RIPEMD-160 initial values built by MIPS instructions (5/5)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!lzma@0x200",
+            "offset": 3235988,
+            "additionalContext": "constant: SHA-1/RIPEMD-160 initial values built by MIPS instructions (5/5)"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "classically-weak"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "medium"
+        },
+        {
+          "name": "pqscan:recommendation",
+          "value": "Collisions are practical today"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-1-crypto-3",
+      "name": "Salsa20/ChaCha20",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "stream-cipher",
+          "nistQuantumSecurityLevel": 5
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!lzma@0x200",
+            "offset": 3870652,
+            "additionalContext": "constant: sigma 'expand 32-byte k' built by MIPS instructions (4/4)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!lzma@0x200",
+            "offset": 3870664,
+            "additionalContext": "constant: sigma 'expand 32-byte k' built by MIPS instructions (4/4)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!lzma@0x200",
+            "offset": 3870676,
+            "additionalContext": "constant: sigma 'expand 32-byte k' built by MIPS instructions (4/4)"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "quantum-resistant"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "high"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "file-2",
+      "name": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/bin/busybox",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "458f75d045108a3aea4d605cbc1883a91b48aee7dd20df05f2121e9db585d5e3"
+        }
+      ],
+      "properties": [
+        {
+          "name": "pqscan:file-type",
+          "value": "ELF MIPS 32-bit BE"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-2-crypto-0",
+      "name": "SHA-256",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "hash",
+          "nistQuantumSecurityLevel": 2
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/bin/busybox",
+            "offset": 248288,
+            "additionalContext": "constant: SHA-256 round constants"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/bin/busybox",
+            "offset": 279672,
+            "additionalContext": "constant: SHA-256 initial hash"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/bin/busybox",
+            "offset": 248288,
+            "additionalContext": "constant: SHA-256 constants as immediates (64/64)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/bin/busybox",
+            "offset": 248292,
+            "additionalContext": "constant: SHA-256 constants as immediates (64/64)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/bin/busybox",
+            "offset": 248296,
+            "additionalContext": "constant: SHA-256 constants as immediates (64/64)"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "quantum-resistant"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "high"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-2-crypto-1",
+      "name": "MD5",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "hash",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/bin/busybox",
+            "offset": 279780,
+            "additionalContext": "constant: MD5 sine table"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/bin/busybox",
+            "offset": 279780,
+            "additionalContext": "constant: MD5 constants as immediates (64/64)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/bin/busybox",
+            "offset": 279784,
+            "additionalContext": "constant: MD5 constants as immediates (64/64)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/bin/busybox",
+            "offset": 279788,
+            "additionalContext": "constant: MD5 constants as immediates (64/64)"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "classically-weak"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "high"
+        },
+        {
+          "name": "pqscan:recommendation",
+          "value": "Collisions are practical today"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-2-crypto-2",
+      "name": "SHA-1",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "hash",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/bin/busybox",
+            "offset": 279764,
+            "additionalContext": "constant: SHA-1 round constants as immediates (4/4)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/bin/busybox",
+            "offset": 279768,
+            "additionalContext": "constant: SHA-1 round constants as immediates (4/4)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/bin/busybox",
+            "offset": 279772,
+            "additionalContext": "constant: SHA-1 round constants as immediates (4/4)"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "classically-weak"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "medium"
+        },
+        {
+          "name": "pqscan:recommendation",
+          "value": "Collisions are practical today"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "file-3",
+      "name": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/etc/apk/keys/openwrt-25.12.pem",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "27d61d827d64ccf2f46dce5f52aec6279404d4a00686dafb22f52f3b4ee675f8"
+        }
+      ],
+      "properties": [
+        {
+          "name": "pqscan:file-type",
+          "value": "PEM"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-3-crypto-0",
+      "name": "Embedded public key",
+      "cryptoProperties": {
+        "assetType": "related-crypto-material",
+        "relatedCryptoMaterialProperties": {
+          "type": "public-key"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/etc/apk/keys/openwrt-25.12.pem",
+            "offset": 0,
+            "additionalContext": "pem: PUBLIC KEY (PEM block)"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "info"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "high"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-3-crypto-1",
+      "name": "ECC (generic)",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "other",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/etc/apk/keys/openwrt-25.12.pem",
+            "offset": 0,
+            "additionalContext": "pem: public key (decoded): OID id-ecPublicKey"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "quantum-vulnerable"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "high"
+        },
+        {
+          "name": "pqscan:recommendation",
+          "value": "Elliptic-curve API in use"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-3-crypto-2",
+      "name": "ECC P-256",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "other",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/etc/apk/keys/openwrt-25.12.pem",
+            "offset": 0,
+            "additionalContext": "pem: public key (decoded): OID prime256v1"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/etc/apk/keys/openwrt-25.12.pem",
+            "offset": 0,
+            "additionalContext": "key-size: public key: ECC P-256"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "quantum-vulnerable"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "high"
+        },
+        {
+          "name": "pqscan:recommendation",
+          "value": "Elliptic curve: usable for ECDSA/ECDH"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-3-key-0",
+      "name": "ECC P-256 public key",
+      "cryptoProperties": {
+        "assetType": "related-crypto-material",
+        "relatedCryptoMaterialProperties": {
+          "type": "public-key",
+          "size": 256
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/etc/apk/keys/openwrt-25.12.pem",
+            "offset": 0
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:key-algorithm",
+          "value": "ECC P-256"
+        },
+        {
+          "name": "pqscan:count",
+          "value": "1"
+        },
+        {
+          "name": "pqscan:key-size",
+          "value": "256"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "file-4",
+      "name": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/etc/opkg/keys/8a11255d14aef6c8",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "18fc11185d2bbe0fb42af0036dc7200b4671557c88ae04483ca13217d65367f8"
+        }
+      ],
+      "properties": [
+        {
+          "name": "pqscan:file-type",
+          "value": "data"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-4-crypto-0",
+      "name": "Ed25519",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/etc/opkg/keys/8a11255d14aef6c8",
+            "offset": 0,
+            "additionalContext": "key-material: signify/usign key or signature"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/etc/opkg/keys/8a11255d14aef6c8",
+            "offset": 38,
+            "additionalContext": "key-material: signify/usign/minisign public key (base64)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/etc/opkg/keys/8a11255d14aef6c8",
+            "offset": 38,
+            "additionalContext": "key-size: public key: Ed25519"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "quantum-vulnerable"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "high"
+        },
+        {
+          "name": "pqscan:recommendation",
+          "value": "Replace with ML-DSA or SLH-DSA"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-4-crypto-1",
+      "name": "Embedded public key",
+      "cryptoProperties": {
+        "assetType": "related-crypto-material",
+        "relatedCryptoMaterialProperties": {
+          "type": "public-key"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/etc/opkg/keys/8a11255d14aef6c8",
+            "offset": 38,
+            "additionalContext": "key-material: signify/usign/minisign public key (base64)"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "info"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "high"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-4-key-0",
+      "name": "Ed25519 public key",
+      "cryptoProperties": {
+        "assetType": "related-crypto-material",
+        "relatedCryptoMaterialProperties": {
+          "type": "public-key",
+          "size": 256
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/etc/opkg/keys/8a11255d14aef6c8",
+            "offset": 38
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:key-algorithm",
+          "value": "Ed25519"
+        },
+        {
+          "name": "pqscan:count",
+          "value": "1"
+        },
+        {
+          "name": "pqscan:key-size",
+          "value": "256"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "file-5",
+      "name": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/etc/ssl/certs/ca-certificates.crt",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "9481fcd95f41b221f02f14d896535fe500bec539bc563c4cdca1acee483a8bdd"
+        }
+      ],
+      "properties": [
+        {
+          "name": "pqscan:file-type",
+          "value": "PEM"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-5-crypto-0",
+      "name": "X.509 certificate",
+      "cryptoProperties": {
+        "assetType": "certificate"
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/etc/ssl/certs/ca-certificates.crt",
+            "offset": 0,
+            "additionalContext": "pem: CERTIFICATE (PEM block)"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "info"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "high"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-5-crypto-1",
+      "name": "RSA",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "pke",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/etc/ssl/certs/ca-certificates.crt",
+            "offset": 0,
+            "additionalContext": "pem: certificate (decoded): OID rsaEncryption"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/etc/ssl/certs/ca-certificates.crt",
+            "offset": 2772,
+            "additionalContext": "pem: certificate (decoded): OID sha256WithRSAEncryption"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/etc/ssl/certs/ca-certificates.crt",
+            "offset": 0,
+            "additionalContext": "key-size: certificate: RSA-4096"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/etc/ssl/certs/ca-certificates.crt",
+            "offset": 2772,
+            "additionalContext": "key-size: certificate: RSA-4096"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/etc/ssl/certs/ca-certificates.crt",
+            "offset": 5648,
+            "additionalContext": "key-size: certificate: RSA-4096"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/etc/ssl/certs/ca-certificates.crt",
+            "offset": 9815,
+            "additionalContext": "key-size: certificate: RSA-2048"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/etc/ssl/certs/ca-certificates.crt",
+            "offset": 14279,
+            "additionalContext": "key-size: certificate: RSA-2048"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/etc/ssl/certs/ca-certificates.crt",
+            "offset": 39740,
+            "additionalContext": "key-size: certificate: RSA-2048"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "quantum-vulnerable"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "high"
+        },
+        {
+          "name": "pqscan:recommendation",
+          "value": "Replace with ML-KEM (encryption) / ML-DSA (signatures)"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-5-crypto-2",
+      "name": "ECC (generic)",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "other",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/etc/ssl/certs/ca-certificates.crt",
+            "offset": 4744,
+            "additionalContext": "pem: certificate (decoded): OID id-ecPublicKey"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "quantum-vulnerable"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "high"
+        },
+        {
+          "name": "pqscan:recommendation",
+          "value": "Elliptic-curve API in use"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-5-crypto-3",
+      "name": "ECDSA",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/etc/ssl/certs/ca-certificates.crt",
+            "offset": 4744,
+            "additionalContext": "pem: certificate (decoded): OID ecdsa-with-SHA384"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/etc/ssl/certs/ca-certificates.crt",
+            "offset": 12886,
+            "additionalContext": "pem: certificate (decoded): OID ecdsa-with-SHA256"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "quantum-vulnerable"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "high"
+        },
+        {
+          "name": "pqscan:recommendation",
+          "value": "Replace with ML-DSA or SLH-DSA"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-5-crypto-4",
+      "name": "ECC P-384",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "other",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/etc/ssl/certs/ca-certificates.crt",
+            "offset": 4744,
+            "additionalContext": "pem: certificate (decoded): OID secp384r1"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/etc/ssl/certs/ca-certificates.crt",
+            "offset": 4744,
+            "additionalContext": "key-size: certificate: ECC P-384"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/etc/ssl/certs/ca-certificates.crt",
+            "offset": 13542,
+            "additionalContext": "key-size: certificate: ECC P-384"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/etc/ssl/certs/ca-certificates.crt",
+            "offset": 15540,
+            "additionalContext": "key-size: certificate: ECC P-384"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "quantum-vulnerable"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "high"
+        },
+        {
+          "name": "pqscan:recommendation",
+          "value": "Elliptic curve: usable for ECDSA/ECDH"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-5-crypto-5",
+      "name": "ECC P-256",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "other",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/etc/ssl/certs/ca-certificates.crt",
+            "offset": 12886,
+            "additionalContext": "pem: certificate (decoded): OID prime256v1"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/etc/ssl/certs/ca-certificates.crt",
+            "offset": 12886,
+            "additionalContext": "key-size: certificate: ECC P-256"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/etc/ssl/certs/ca-certificates.crt",
+            "offset": 70492,
+            "additionalContext": "key-size: certificate: ECC P-256"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/etc/ssl/certs/ca-certificates.crt",
+            "offset": 171313,
+            "additionalContext": "key-size: certificate: ECC P-256"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "quantum-vulnerable"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "high"
+        },
+        {
+          "name": "pqscan:recommendation",
+          "value": "Elliptic curve: usable for ECDSA/ECDH"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-5-crypto-6",
+      "name": "ECC P-521",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "other",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/etc/ssl/certs/ca-certificates.crt",
+            "offset": 172156,
+            "additionalContext": "pem: certificate (decoded): OID secp521r1"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/etc/ssl/certs/ca-certificates.crt",
+            "offset": 172156,
+            "additionalContext": "key-size: certificate: ECC P-521"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "quantum-vulnerable"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "high"
+        },
+        {
+          "name": "pqscan:recommendation",
+          "value": "Elliptic curve: usable for ECDSA/ECDH"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-5-key-0",
+      "name": "RSA-4096 certificate",
+      "cryptoProperties": {
+        "assetType": "certificate",
+        "certificateProperties": {
+          "certificateFormat": "X.509"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/etc/ssl/certs/ca-certificates.crt",
+            "offset": 0
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:key-algorithm",
+          "value": "RSA"
+        },
+        {
+          "name": "pqscan:count",
+          "value": "58"
+        },
+        {
+          "name": "pqscan:key-size",
+          "value": "4096"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-5-key-1",
+      "name": "ECC P-384 certificate",
+      "cryptoProperties": {
+        "assetType": "certificate",
+        "certificateProperties": {
+          "certificateFormat": "X.509"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/etc/ssl/certs/ca-certificates.crt",
+            "offset": 4744
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:key-algorithm",
+          "value": "ECC P-384"
+        },
+        {
+          "name": "pqscan:count",
+          "value": "35"
+        },
+        {
+          "name": "pqscan:key-size",
+          "value": "384"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-5-key-2",
+      "name": "RSA-2048 certificate",
+      "cryptoProperties": {
+        "assetType": "certificate",
+        "certificateProperties": {
+          "certificateFormat": "X.509"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/etc/ssl/certs/ca-certificates.crt",
+            "offset": 9815
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:key-algorithm",
+          "value": "RSA"
+        },
+        {
+          "name": "pqscan:count",
+          "value": "24"
+        },
+        {
+          "name": "pqscan:key-size",
+          "value": "2048"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-5-key-3",
+      "name": "ECC P-256 certificate",
+      "cryptoProperties": {
+        "assetType": "certificate",
+        "certificateProperties": {
+          "certificateFormat": "X.509"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/etc/ssl/certs/ca-certificates.crt",
+            "offset": 12886
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:key-algorithm",
+          "value": "ECC P-256"
+        },
+        {
+          "name": "pqscan:count",
+          "value": "3"
+        },
+        {
+          "name": "pqscan:key-size",
+          "value": "256"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-5-key-4",
+      "name": "ECC P-521 certificate",
+      "cryptoProperties": {
+        "assetType": "certificate",
+        "certificateProperties": {
+          "certificateFormat": "X.509"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/etc/ssl/certs/ca-certificates.crt",
+            "offset": 172156
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:key-algorithm",
+          "value": "ECC P-521"
+        },
+        {
+          "name": "pqscan:count",
+          "value": "1"
+        },
+        {
+          "name": "pqscan:key-size",
+          "value": "521"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "file-6",
+      "name": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/lib/libc.so",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "0a0a6a722ffbd426e84e7d08570368810f0d2cbce2f245583bc43074f813c2f5"
+        }
+      ],
+      "properties": [
+        {
+          "name": "pqscan:file-type",
+          "value": "ELF MIPS 32-bit BE"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-6-crypto-0",
+      "name": "SHA-256",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "hash",
+          "nistQuantumSecurityLevel": 2
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/lib/libc.so",
+            "offset": 714504,
+            "additionalContext": "constant: SHA-256 round constants"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/lib/libc.so",
+            "offset": 714504,
+            "additionalContext": "constant: SHA-256 constants as immediates (64/64)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/lib/libc.so",
+            "offset": 714508,
+            "additionalContext": "constant: SHA-256 constants as immediates (64/64)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/lib/libc.so",
+            "offset": 714512,
+            "additionalContext": "constant: SHA-256 constants as immediates (64/64)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/lib/libc.so",
+            "offset": 140868,
+            "additionalContext": "constant: SHA-256/BLAKE2s initial values built by MIPS instructions (8/8)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/lib/libc.so",
+            "offset": 140880,
+            "additionalContext": "constant: SHA-256/BLAKE2s initial values built by MIPS instructions (8/8)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/lib/libc.so",
+            "offset": 140892,
+            "additionalContext": "constant: SHA-256/BLAKE2s initial values built by MIPS instructions (8/8)"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "quantum-resistant"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "high"
+        },
+        {
+          "name": "pqscan:context",
+          "value": "SHA-256-crypt password hashing ($5$)"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-6-crypto-1",
+      "name": "SHA-512",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "hash",
+          "nistQuantumSecurityLevel": 4
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/lib/libc.so",
+            "offset": 681592,
+            "additionalContext": "constant: SHA-512 round constants"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/lib/libc.so",
+            "offset": 681592,
+            "additionalContext": "constant: SHA-512 constants as immediates (80/80)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/lib/libc.so",
+            "offset": 681600,
+            "additionalContext": "constant: SHA-512 constants as immediates (80/80)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/lib/libc.so",
+            "offset": 681608,
+            "additionalContext": "constant: SHA-512 constants as immediates (80/80)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/lib/libc.so",
+            "offset": 140584,
+            "additionalContext": "constant: SHA-512/BLAKE2b initial values built by MIPS instructions (16/16)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/lib/libc.so",
+            "offset": 140596,
+            "additionalContext": "constant: SHA-512/BLAKE2b initial values built by MIPS instructions (16/16)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/lib/libc.so",
+            "offset": 140608,
+            "additionalContext": "constant: SHA-512/BLAKE2b initial values built by MIPS instructions (16/16)"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "quantum-resistant"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "high"
+        },
+        {
+          "name": "pqscan:context",
+          "value": "SHA-512-crypt password hashing ($6$)"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-6-crypto-2",
+      "name": "MD5",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "hash",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/lib/libc.so",
+            "offset": 714020,
+            "additionalContext": "constant: MD5 sine table"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/lib/libc.so",
+            "offset": 714020,
+            "additionalContext": "constant: MD5 constants as immediates (64/64)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/lib/libc.so",
+            "offset": 714024,
+            "additionalContext": "constant: MD5 constants as immediates (64/64)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/lib/libc.so",
+            "offset": 714028,
+            "additionalContext": "constant: MD5 constants as immediates (64/64)"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "classically-weak"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "high"
+        },
+        {
+          "name": "pqscan:recommendation",
+          "value": "Collisions are practical today"
+        },
+        {
+          "name": "pqscan:context",
+          "value": "MD5-crypt password hashing ($1$)"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-6-crypto-3",
+      "name": "Blowfish",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "block-cipher"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/lib/libc.so",
+            "offset": 702932,
+            "additionalContext": "constant: Blowfish P-array (pi)"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "classically-weak"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "high"
+        },
+        {
+          "name": "pqscan:recommendation",
+          "value": "64-bit block (Sweet32)"
+        },
+        {
+          "name": "pqscan:context",
+          "value": "bcrypt password hashing ($2a$/$2b$): the 64-bit block size does not matter here"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-6-crypto-4",
+      "name": "DES/3DES",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "block-cipher",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/lib/libc.so",
+            "offset": 711800,
+            "additionalContext": "constant: DES SP tables"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "classically-weak"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "high"
+        },
+        {
+          "name": "pqscan:recommendation",
+          "value": "Deprecated"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "file-7",
+      "name": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/lib/libfstools.so",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "85b31fdc8ddc3b622370c8e742ba0dd14904159329ab31048e11642572945adb"
+        }
+      ],
+      "properties": [
+        {
+          "name": "pqscan:file-type",
+          "value": "ELF MIPS 32-bit BE"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-7-crypto-0",
+      "name": "MD5",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "hash",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/lib/libfstools.so",
+            "offset": 3637,
+            "additionalContext": "import: imports *md5*"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "classically-weak"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "medium"
+        },
+        {
+          "name": "pqscan:recommendation",
+          "value": "Collisions are practical today"
+        },
+        {
+          "name": "pqscan:imported-from",
+          "value": "squashfs@0x29d928/lib/libubox.so.20260213"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "file-8",
+      "name": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/lib/libubox.so.20260213",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "6c0a962aca18ed79e8c3ae38f2b2b50ec1028ccbf624bddc8fd35c7c8900428b"
+        }
+      ],
+      "properties": [
+        {
+          "name": "pqscan:file-type",
+          "value": "ELF MIPS 32-bit BE"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-8-crypto-0",
+      "name": "MD5",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "hash",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/lib/libubox.so.20260213",
+            "offset": 32656,
+            "additionalContext": "constant: MD5 sine table"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/lib/libubox.so.20260213",
+            "offset": 32656,
+            "additionalContext": "constant: MD5 constants as immediates (63/64)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/lib/libubox.so.20260213",
+            "offset": 32660,
+            "additionalContext": "constant: MD5 constants as immediates (63/64)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/lib/libubox.so.20260213",
+            "offset": 32664,
+            "additionalContext": "constant: MD5 constants as immediates (63/64)"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "classically-weak"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "high"
+        },
+        {
+          "name": "pqscan:recommendation",
+          "value": "Collisions are practical today"
+        },
+        {
+          "name": "pqscan:imported-by",
+          "value": "squashfs@0x29d928/lib/libfstools.so"
+        },
+        {
+          "name": "pqscan:imported-by",
+          "value": "squashfs@0x29d928/sbin/mtd"
+        },
+        {
+          "name": "pqscan:imported-by",
+          "value": "squashfs@0x29d928/sbin/procd"
+        },
+        {
+          "name": "pqscan:imported-by",
+          "value": "squashfs@0x29d928/usr/lib/libuclient.so"
+        },
+        {
+          "name": "pqscan:imported-by",
+          "value": "squashfs@0x29d928/usr/lib/rpcd/file.so"
+        },
+        {
+          "name": "pqscan:imported-by",
+          "value": "squashfs@0x29d928/usr/sbin/odhcp6c"
+        },
+        {
+          "name": "pqscan:imported-by",
+          "value": "squashfs@0x29d928/usr/sbin/odhcpd"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "file-9",
+      "name": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/lib/libustream-ssl.so",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "b21d05355d28e1d1107559f5a86bf991aedd0ec45f23942578c2b2a71e0a7a82"
+        }
+      ],
+      "properties": [
+        {
+          "name": "pqscan:file-type",
+          "value": "ELF MIPS 32-bit BE"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "file-9-lib-0",
+      "name": "mbed TLS",
+      "description": "libmbedtls.so.21"
+    },
+    {
+      "type": "file",
+      "bom-ref": "file-10",
+      "name": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/lib/modules/6.12.94/drbg.ko",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "bd310b8caf22891a532a93ec76d9892119695a301da8f8c2db4d464569a610fb"
+        }
+      ],
+      "properties": [
+        {
+          "name": "pqscan:file-type",
+          "value": "ELF MIPS 32-bit BE"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-10-crypto-0",
+      "name": "SHA-256",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "hash",
+          "nistQuantumSecurityLevel": 2
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/lib/modules/6.12.94/drbg.ko",
+            "offset": 6754,
+            "additionalContext": "string: hmac(sha256"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "quantum-resistant"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "medium"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-10-crypto-1",
+      "name": "SHA-512",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "hash",
+          "nistQuantumSecurityLevel": 4
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/lib/modules/6.12.94/drbg.ko",
+            "offset": 6490,
+            "additionalContext": "string: hmac(sha384"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/lib/modules/6.12.94/drbg.ko",
+            "offset": 7018,
+            "additionalContext": "string: hmac(sha512"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "quantum-resistant"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "medium"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "file-11",
+      "name": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/lib/modules/6.12.94/jitterentropy_rng.ko",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "479ac0567977ba22ba51f415cde979129a65cb685ae05ea2bbacd67fb9004e07"
+        }
+      ],
+      "properties": [
+        {
+          "name": "pqscan:file-type",
+          "value": "ELF MIPS 32-bit BE"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-11-crypto-0",
+      "name": "SHA-3/Keccak",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "hash"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/lib/modules/6.12.94/jitterentropy_rng.ko",
+            "offset": 6168,
+            "additionalContext": "string: sha3-256-generic"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "quantum-resistant"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "high"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "file-12",
+      "name": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/lib/modules/6.12.94/mac80211.ko",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ccf491b6a882e812125d41696e367bdb962ebf726a03fbfbc63328529f9073b1"
+        }
+      ],
+      "properties": [
+        {
+          "name": "pqscan:file-type",
+          "value": "ELF MIPS 32-bit BE"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-12-crypto-0",
+      "name": "AES",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "block-cipher"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/lib/modules/6.12.94/mac80211.ko",
+            "offset": 640296,
+            "additionalContext": "string: ctr(aes"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/lib/modules/6.12.94/mac80211.ko",
+            "offset": 640284,
+            "additionalContext": "string: gcm(aes"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/lib/modules/6.12.94/mac80211.ko",
+            "offset": 643204,
+            "additionalContext": "string: gcm(aes"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/lib/modules/6.12.94/mac80211.ko",
+            "offset": 643192,
+            "additionalContext": "string: ccm(aes"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "review"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "medium"
+        },
+        {
+          "name": "pqscan:recommendation",
+          "value": "Key size unknown: AES-256 is quantum-safe, AES-128 is weakened by Grover"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "file-13",
+      "name": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/lib/modules/6.12.94/modules.builtin.modinfo",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ddcdc788dd6a259df2ed1907d959cb7ae73d8c8bdefde2357dc73074b2ed79a3"
+        }
+      ],
+      "properties": [
+        {
+          "name": "pqscan:file-type",
+          "value": "data"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-13-crypto-0",
+      "name": "AES",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "block-cipher"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/lib/modules/6.12.94/modules.builtin.modinfo",
+            "offset": 1362,
+            "additionalContext": "string: aes-generic"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/lib/modules/6.12.94/modules.builtin.modinfo",
+            "offset": 1392,
+            "additionalContext": "string: aes-generic"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "review"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "high"
+        },
+        {
+          "name": "pqscan:recommendation",
+          "value": "Key size unknown: AES-256 is quantum-safe, AES-128 is weakened by Grover"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "file-14",
+      "name": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/lib/modules/6.12.94/sha3_generic.ko",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "cee20f6755351c1eb7a3e42edf2a49a82864b620bde824770aabc4d5f38708f5"
+        }
+      ],
+      "properties": [
+        {
+          "name": "pqscan:file-type",
+          "value": "ELF MIPS 32-bit BE"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-14-crypto-0",
+      "name": "SHA-3/Keccak",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "hash"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/lib/modules/6.12.94/sha3_generic.ko",
+            "offset": 6532,
+            "additionalContext": "constant: Keccak round constants"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/lib/modules/6.12.94/sha3_generic.ko",
+            "offset": 6359,
+            "additionalContext": "string: sha3-224-generic"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/lib/modules/6.12.94/sha3_generic.ko",
+            "offset": 6382,
+            "additionalContext": "string: sha3-224-generic"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/lib/modules/6.12.94/sha3_generic.ko",
+            "offset": 7256,
+            "additionalContext": "string: sha3-224-generic"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/lib/modules/6.12.94/sha3_generic.ko",
+            "offset": 6269,
+            "additionalContext": "string: sha3-256-generic"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/lib/modules/6.12.94/sha3_generic.ko",
+            "offset": 6292,
+            "additionalContext": "string: sha3-256-generic"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/lib/modules/6.12.94/sha3_generic.ko",
+            "offset": 7896,
+            "additionalContext": "string: sha3-256-generic"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/lib/modules/6.12.94/sha3_generic.ko",
+            "offset": 6179,
+            "additionalContext": "string: sha3-384-generic"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/lib/modules/6.12.94/sha3_generic.ko",
+            "offset": 6202,
+            "additionalContext": "string: sha3-384-generic"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/lib/modules/6.12.94/sha3_generic.ko",
+            "offset": 8536,
+            "additionalContext": "string: sha3-384-generic"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/lib/modules/6.12.94/sha3_generic.ko",
+            "offset": 6089,
+            "additionalContext": "string: sha3-512-generic"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/lib/modules/6.12.94/sha3_generic.ko",
+            "offset": 6112,
+            "additionalContext": "string: sha3-512-generic"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/lib/modules/6.12.94/sha3_generic.ko",
+            "offset": 9176,
+            "additionalContext": "string: sha3-512-generic"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "quantum-resistant"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "high"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "file-15",
+      "name": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/lib/modules/6.12.94/sha512_generic.ko",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "94446a1a9af6c01d933070199978a9ec779680df3cac542c0124e5247ca2586a"
+        }
+      ],
+      "properties": [
+        {
+          "name": "pqscan:file-type",
+          "value": "ELF MIPS 32-bit BE"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-15-crypto-0",
+      "name": "SHA-512",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "hash",
+          "nistQuantumSecurityLevel": 4
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/lib/modules/6.12.94/sha512_generic.ko",
+            "offset": 7172,
+            "additionalContext": "constant: SHA-512 round constants"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/lib/modules/6.12.94/sha512_generic.ko",
+            "offset": 7172,
+            "additionalContext": "constant: SHA-512 constants as immediates (80/80)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/lib/modules/6.12.94/sha512_generic.ko",
+            "offset": 7180,
+            "additionalContext": "constant: SHA-512 constants as immediates (80/80)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/lib/modules/6.12.94/sha512_generic.ko",
+            "offset": 7188,
+            "additionalContext": "constant: SHA-512 constants as immediates (80/80)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/lib/modules/6.12.94/sha512_generic.ko",
+            "offset": 7007,
+            "additionalContext": "string: sha384-generic"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/lib/modules/6.12.94/sha512_generic.ko",
+            "offset": 7028,
+            "additionalContext": "string: sha384-generic"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/lib/modules/6.12.94/sha512_generic.ko",
+            "offset": 9132,
+            "additionalContext": "string: sha384-generic"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/lib/modules/6.12.94/sha512_generic.ko",
+            "offset": 6925,
+            "additionalContext": "string: sha512-generic"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/lib/modules/6.12.94/sha512_generic.ko",
+            "offset": 6946,
+            "additionalContext": "string: sha512-generic"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/lib/modules/6.12.94/sha512_generic.ko",
+            "offset": 8492,
+            "additionalContext": "string: sha512-generic"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/lib/modules/6.12.94/sha512_generic.ko",
+            "offset": 272,
+            "additionalContext": "constant: SHA-512/BLAKE2b initial values built by MIPS instructions (16/16)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/lib/modules/6.12.94/sha512_generic.ko",
+            "offset": 276,
+            "additionalContext": "constant: SHA-512/BLAKE2b initial values built by MIPS instructions (16/16)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/lib/modules/6.12.94/sha512_generic.ko",
+            "offset": 296,
+            "additionalContext": "constant: SHA-512/BLAKE2b initial values built by MIPS instructions (16/16)"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "quantum-resistant"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "high"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "file-16",
+      "name": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/sbin/mtd",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "e71556dcf717e82c165e61a27d3493a416b10661939a28ea02f96b16f3fd0c19"
+        }
+      ],
+      "properties": [
+        {
+          "name": "pqscan:file-type",
+          "value": "ELF MIPS 32-bit BE"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-16-crypto-0",
+      "name": "MD5",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "hash",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/sbin/mtd",
+            "offset": 10796,
+            "additionalContext": "constant: MD5 sine table"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/sbin/mtd",
+            "offset": 10796,
+            "additionalContext": "constant: MD5 constants as immediates (63/64)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/sbin/mtd",
+            "offset": 10800,
+            "additionalContext": "constant: MD5 constants as immediates (63/64)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/sbin/mtd",
+            "offset": 10804,
+            "additionalContext": "constant: MD5 constants as immediates (63/64)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/sbin/mtd",
+            "offset": 2656,
+            "additionalContext": "import: imports *md5*"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/sbin/mtd",
+            "offset": 2663,
+            "additionalContext": "import: imports *md5*"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/sbin/mtd",
+            "offset": 2673,
+            "additionalContext": "import: imports *md5*"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "classically-weak"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "high"
+        },
+        {
+          "name": "pqscan:recommendation",
+          "value": "Collisions are practical today"
+        },
+        {
+          "name": "pqscan:imported-from",
+          "value": "squashfs@0x29d928/lib/libubox.so.20260213"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "file-17",
+      "name": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/sbin/procd",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "88d752f53f810fdabd5f90bd776c91bccb16964eb8b3583e3283caa73bf53bcd"
+        }
+      ],
+      "properties": [
+        {
+          "name": "pqscan:file-type",
+          "value": "ELF MIPS 32-bit BE"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-17-crypto-0",
+      "name": "MD5",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "hash",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/sbin/procd",
+            "offset": 7546,
+            "additionalContext": "import: imports *md5*"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/sbin/procd",
+            "offset": 7556,
+            "additionalContext": "import: imports *md5*"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/sbin/procd",
+            "offset": 7564,
+            "additionalContext": "import: imports *md5*"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "classically-weak"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "medium"
+        },
+        {
+          "name": "pqscan:recommendation",
+          "value": "Collisions are practical today"
+        },
+        {
+          "name": "pqscan:imported-from",
+          "value": "squashfs@0x29d928/lib/libubox.so.20260213"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "file-18",
+      "name": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/sbin/rpcd",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "9ba48d698580272e58a622808cc9f567d34b8b24c34b2ea7e50c49326b5c62ff"
+        }
+      ],
+      "properties": [
+        {
+          "name": "pqscan:file-type",
+          "value": "ELF MIPS 32-bit BE"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "file-19",
+      "name": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/sbin/urngd",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "d6787858ecb7030eaaa20a5da5e91712cf64edc73dd61e00a969f66672341d8e"
+        }
+      ],
+      "properties": [
+        {
+          "name": "pqscan:file-type",
+          "value": "ELF MIPS 32-bit BE"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-19-crypto-0",
+      "name": "SHA-3/Keccak",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "hash"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/sbin/urngd",
+            "offset": 15088,
+            "additionalContext": "constant: Keccak round constants"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "quantum-resistant"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "high"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "file-20",
+      "name": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/bin/apk",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "33a659fcfab47ad921ace8abd055a4d0d071cabc00d424b68d5c445593b3b430"
+        }
+      ],
+      "properties": [
+        {
+          "name": "pqscan:file-type",
+          "value": "ELF MIPS 32-bit BE"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "file-20-lib-0",
+      "name": "mbed TLS",
+      "description": "libmbedcrypto.so.16"
+    },
+    {
+      "type": "file",
+      "bom-ref": "file-21",
+      "name": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/bin/usign",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ca9a693b4630a9267ed37e7bf9c1271022ccd618df47b766351f9dd9f56d7c66"
+        }
+      ],
+      "properties": [
+        {
+          "name": "pqscan:file-type",
+          "value": "ELF MIPS 32-bit BE"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-21-crypto-0",
+      "name": "SHA-512",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "hash",
+          "nistQuantumSecurityLevel": 4
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/bin/usign",
+            "offset": 15536,
+            "additionalContext": "constant: SHA-512 round constants"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/bin/usign",
+            "offset": 16400,
+            "additionalContext": "constant: SHA-512 initial hash"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/bin/usign",
+            "offset": 15536,
+            "additionalContext": "constant: SHA-512 constants as immediates (80/80)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/bin/usign",
+            "offset": 15544,
+            "additionalContext": "constant: SHA-512 constants as immediates (80/80)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/bin/usign",
+            "offset": 15552,
+            "additionalContext": "constant: SHA-512 constants as immediates (80/80)"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "quantum-resistant"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "high"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-21-crypto-1",
+      "name": "Ed25519",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/bin/usign",
+            "offset": 16368,
+            "additionalContext": "constant: Ed25519 constant d"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/bin/usign",
+            "offset": 16240,
+            "additionalContext": "constant: Ed25519 base point y"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/bin/usign",
+            "offset": 14752,
+            "additionalContext": "key-material: signify/usign key or signature"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "quantum-vulnerable"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "high"
+        },
+        {
+          "name": "pqscan:recommendation",
+          "value": "Replace with ML-DSA or SLH-DSA"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "file-22",
+      "name": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libmbedcrypto.so.3.6.6",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "33c92598357f4bb185522136b91635f76213ed1c3c4625d1cb61eea518f78f6b"
+        }
+      ],
+      "properties": [
+        {
+          "name": "pqscan:file-type",
+          "value": "ELF MIPS 32-bit BE"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-22-crypto-0",
+      "name": "SHA-256",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "hash",
+          "nistQuantumSecurityLevel": 2
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libmbedcrypto.so.3.6.6",
+            "offset": 404404,
+            "additionalContext": "constant: SHA-256 round constants"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libmbedcrypto.so.3.6.6",
+            "offset": 404404,
+            "additionalContext": "constant: SHA-256 constants as immediates (64/64)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libmbedcrypto.so.3.6.6",
+            "offset": 404408,
+            "additionalContext": "constant: SHA-256 constants as immediates (64/64)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libmbedcrypto.so.3.6.6",
+            "offset": 404412,
+            "additionalContext": "constant: SHA-256 constants as immediates (64/64)"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "quantum-resistant"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "high"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-22-crypto-1",
+      "name": "SHA-512",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "hash",
+          "nistQuantumSecurityLevel": 4
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libmbedcrypto.so.3.6.6",
+            "offset": 404664,
+            "additionalContext": "constant: SHA-512 round constants"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libmbedcrypto.so.3.6.6",
+            "offset": 404664,
+            "additionalContext": "constant: SHA-512 constants as immediates (80/80)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libmbedcrypto.so.3.6.6",
+            "offset": 404672,
+            "additionalContext": "constant: SHA-512 constants as immediates (80/80)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libmbedcrypto.so.3.6.6",
+            "offset": 404680,
+            "additionalContext": "constant: SHA-512 constants as immediates (80/80)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libmbedcrypto.so.3.6.6",
+            "offset": 350824,
+            "additionalContext": "constant: SHA-512/BLAKE2b initial values built by MIPS instructions (16/16)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libmbedcrypto.so.3.6.6",
+            "offset": 350828,
+            "additionalContext": "constant: SHA-512/BLAKE2b initial values built by MIPS instructions (16/16)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libmbedcrypto.so.3.6.6",
+            "offset": 350832,
+            "additionalContext": "constant: SHA-512/BLAKE2b initial values built by MIPS instructions (16/16)"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "quantum-resistant"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "high"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-22-crypto-2",
+      "name": "DES/3DES",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "block-cipher",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libmbedcrypto.so.3.6.6",
+            "offset": 388056,
+            "additionalContext": "constant: DES SP tables (D3DES layout: mbed TLS, Linux)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libmbedcrypto.so.3.6.6",
+            "offset": 367700,
+            "additionalContext": "string: DES-EDE3"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libmbedcrypto.so.3.6.6",
+            "offset": 367716,
+            "additionalContext": "string: DES-EDE3"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libmbedcrypto.so.3.6.6",
+            "offset": 384754,
+            "additionalContext": "string: DES-EDE3"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libmbedcrypto.so.3.6.6",
+            "offset": 381370,
+            "additionalContext": "string: TripleDES"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libmbedcrypto.so.3.6.6",
+            "offset": 381446,
+            "additionalContext": "string: TripleDES"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "classically-weak"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "high"
+        },
+        {
+          "name": "pqscan:recommendation",
+          "value": "Deprecated"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-22-crypto-3",
+      "name": "ECC P-256",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "other",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libmbedcrypto.so.3.6.6",
+            "offset": 399036,
+            "additionalContext": "constant: P-256 field prime"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libmbedcrypto.so.3.6.6",
+            "offset": 398908,
+            "additionalContext": "constant: P-256 group order"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libmbedcrypto.so.3.6.6",
+            "offset": 398876,
+            "additionalContext": "constant: P-256 generator x"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libmbedcrypto.so.3.6.6",
+            "offset": 398972,
+            "additionalContext": "constant: P-256 generator x"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libmbedcrypto.so.3.6.6",
+            "offset": 399004,
+            "additionalContext": "constant: P-256 coefficient b"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libmbedcrypto.so.3.6.6",
+            "offset": 368076,
+            "additionalContext": "string: secp256r1"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "quantum-vulnerable"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "high"
+        },
+        {
+          "name": "pqscan:recommendation",
+          "value": "Elliptic curve: usable for ECDSA/ECDH"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-22-crypto-4",
+      "name": "ECC P-384",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "other",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libmbedcrypto.so.3.6.6",
+            "offset": 397836,
+            "additionalContext": "constant: P-384 field prime"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libmbedcrypto.so.3.6.6",
+            "offset": 368064,
+            "additionalContext": "string: secp384r1"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "quantum-vulnerable"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "high"
+        },
+        {
+          "name": "pqscan:recommendation",
+          "value": "Elliptic curve: usable for ECDSA/ECDH"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-22-crypto-5",
+      "name": "ECC secp256k1",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "other",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libmbedcrypto.so.3.6.6",
+            "offset": 389592,
+            "additionalContext": "constant: secp256k1 field prime"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libmbedcrypto.so.3.6.6",
+            "offset": 389488,
+            "additionalContext": "constant: secp256k1 group order"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libmbedcrypto.so.3.6.6",
+            "offset": 389456,
+            "additionalContext": "constant: secp256k1 generator x"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libmbedcrypto.so.3.6.6",
+            "offset": 389552,
+            "additionalContext": "constant: secp256k1 generator x"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libmbedcrypto.so.3.6.6",
+            "offset": 368088,
+            "additionalContext": "string: secp256k1"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "quantum-vulnerable"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "high"
+        },
+        {
+          "name": "pqscan:recommendation",
+          "value": "Bitcoin/Ethereum curve"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-22-crypto-6",
+      "name": "RSA",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "pke",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libmbedcrypto.so.3.6.6",
+            "offset": 31133,
+            "additionalContext": "string: mbedtls_rsa_"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libmbedcrypto.so.3.6.6",
+            "offset": 31192,
+            "additionalContext": "string: mbedtls_rsa_"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libmbedcrypto.so.3.6.6",
+            "offset": 31625,
+            "additionalContext": "string: mbedtls_rsa_"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "quantum-vulnerable"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "high"
+        },
+        {
+          "name": "pqscan:recommendation",
+          "value": "Replace with ML-KEM (encryption) / ML-DSA (signatures)"
+        },
+        {
+          "name": "pqscan:imported-by",
+          "value": "squashfs@0x29d928/usr/sbin/px5g"
+        },
+        {
+          "name": "pqscan:imported-by",
+          "value": "squashfs@0x29d928/usr/sbin/wpad"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-22-crypto-7",
+      "name": "ECDSA",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libmbedcrypto.so.3.6.6",
+            "offset": 26540,
+            "additionalContext": "string: mbedtls_ecdsa_"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libmbedcrypto.so.3.6.6",
+            "offset": 26561,
+            "additionalContext": "string: mbedtls_ecdsa_"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libmbedcrypto.so.3.6.6",
+            "offset": 26592,
+            "additionalContext": "string: mbedtls_ecdsa_"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "quantum-vulnerable"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "high"
+        },
+        {
+          "name": "pqscan:recommendation",
+          "value": "Replace with ML-DSA or SLH-DSA"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-22-crypto-8",
+      "name": "ECDH",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "key-agree",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libmbedcrypto.so.3.6.6",
+            "offset": 25902,
+            "additionalContext": "string: mbedtls_ecdh_"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libmbedcrypto.so.3.6.6",
+            "offset": 25922,
+            "additionalContext": "string: mbedtls_ecdh_"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libmbedcrypto.so.3.6.6",
+            "offset": 25998,
+            "additionalContext": "string: mbedtls_ecdh_"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "quantum-vulnerable"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "high"
+        },
+        {
+          "name": "pqscan:recommendation",
+          "value": "Replace with ML-KEM or hybrid X25519MLKEM768"
+        },
+        {
+          "name": "pqscan:imported-by",
+          "value": "squashfs@0x29d928/usr/lib/libmbedtls.so.3.6.6"
+        },
+        {
+          "name": "pqscan:imported-by",
+          "value": "squashfs@0x29d928/usr/sbin/wpad"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-22-crypto-9",
+      "name": "ECC (generic)",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "other",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libmbedcrypto.so.3.6.6",
+            "offset": 25970,
+            "additionalContext": "string: mbedtls_ecp_mul"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libmbedcrypto.so.3.6.6",
+            "offset": 26830,
+            "additionalContext": "string: mbedtls_ecp_mul"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libmbedcrypto.so.3.6.6",
+            "offset": 27298,
+            "additionalContext": "string: mbedtls_ecp_mul"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "quantum-vulnerable"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "high"
+        },
+        {
+          "name": "pqscan:recommendation",
+          "value": "Elliptic-curve API in use"
+        },
+        {
+          "name": "pqscan:imported-by",
+          "value": "squashfs@0x29d928/usr/sbin/px5g"
+        },
+        {
+          "name": "pqscan:imported-by",
+          "value": "squashfs@0x29d928/usr/sbin/wpad"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-22-crypto-10",
+      "name": "ECC P-521",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "other",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libmbedcrypto.so.3.6.6",
+            "offset": 368052,
+            "additionalContext": "string: secp521r1"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "quantum-vulnerable"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "medium"
+        },
+        {
+          "name": "pqscan:recommendation",
+          "value": "Elliptic curve: usable for ECDSA/ECDH"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-22-crypto-11",
+      "name": "DH",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "key-agree",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libmbedcrypto.so.3.6.6",
+            "offset": 25536,
+            "additionalContext": "string: mbedtls_dhm_"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libmbedcrypto.so.3.6.6",
+            "offset": 25553,
+            "additionalContext": "string: mbedtls_dhm_"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libmbedcrypto.so.3.6.6",
+            "offset": 25576,
+            "additionalContext": "string: mbedtls_dhm_"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "quantum-vulnerable"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "high"
+        },
+        {
+          "name": "pqscan:recommendation",
+          "value": "Replace with ML-KEM"
+        },
+        {
+          "name": "pqscan:imported-by",
+          "value": "squashfs@0x29d928/usr/lib/libmbedtls.so.3.6.6"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-22-crypto-12",
+      "name": "AES-128",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "block-cipher",
+          "nistQuantumSecurityLevel": 1
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libmbedcrypto.so.3.6.6",
+            "offset": 382216,
+            "additionalContext": "string: AES128-"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "review"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "medium"
+        },
+        {
+          "name": "pqscan:recommendation",
+          "value": "Consider AES-256 for long-lived secrets"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-22-crypto-13",
+      "name": "AES-256",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "block-cipher",
+          "nistQuantumSecurityLevel": 5
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libmbedcrypto.so.3.6.6",
+            "offset": 382288,
+            "additionalContext": "string: AES256-"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "quantum-resistant"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "medium"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-22-crypto-14",
+      "name": "SHA-1",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "hash",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libmbedcrypto.so.3.6.6",
+            "offset": 345156,
+            "additionalContext": "constant: SHA-1 round constants built by MIPS instructions (4/4)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libmbedcrypto.so.3.6.6",
+            "offset": 346016,
+            "additionalContext": "constant: SHA-1 round constants built by MIPS instructions (4/4)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libmbedcrypto.so.3.6.6",
+            "offset": 346996,
+            "additionalContext": "constant: SHA-1 round constants built by MIPS instructions (4/4)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libmbedcrypto.so.3.6.6",
+            "offset": 189400,
+            "additionalContext": "constant: SHA-1/RIPEMD-160 initial values built by MIPS instructions (5/5)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libmbedcrypto.so.3.6.6",
+            "offset": 189412,
+            "additionalContext": "constant: SHA-1/RIPEMD-160 initial values built by MIPS instructions (5/5)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libmbedcrypto.so.3.6.6",
+            "offset": 189424,
+            "additionalContext": "constant: SHA-1/RIPEMD-160 initial values built by MIPS instructions (5/5)"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "classically-weak"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "medium"
+        },
+        {
+          "name": "pqscan:recommendation",
+          "value": "Collisions are practical today"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-22-crypto-15",
+      "name": "MD5",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "hash",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libmbedcrypto.so.3.6.6",
+            "offset": 189480,
+            "additionalContext": "constant: MD5 sine constants built by MIPS instructions (64/64)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libmbedcrypto.so.3.6.6",
+            "offset": 189740,
+            "additionalContext": "constant: MD5 sine constants built by MIPS instructions (64/64)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libmbedcrypto.so.3.6.6",
+            "offset": 189784,
+            "additionalContext": "constant: MD5 sine constants built by MIPS instructions (64/64)"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "classically-weak"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "high"
+        },
+        {
+          "name": "pqscan:recommendation",
+          "value": "Collisions are practical today"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-22-crypto-16",
+      "name": "Salsa20/ChaCha20",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "stream-cipher",
+          "nistQuantumSecurityLevel": 5
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libmbedcrypto.so.3.6.6",
+            "offset": 89292,
+            "additionalContext": "constant: sigma 'expand 32-byte k' built by MIPS instructions (4/4)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libmbedcrypto.so.3.6.6",
+            "offset": 89304,
+            "additionalContext": "constant: sigma 'expand 32-byte k' built by MIPS instructions (4/4)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libmbedcrypto.so.3.6.6",
+            "offset": 89316,
+            "additionalContext": "constant: sigma 'expand 32-byte k' built by MIPS instructions (4/4)"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "quantum-resistant"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "high"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "file-22-lib-0",
+      "name": "mbed TLS",
+      "description": "libmbedcrypto.so.16"
+    },
+    {
+      "type": "file",
+      "bom-ref": "file-23",
+      "name": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libmbedtls.so.3.6.6",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "d109bff1c9ec1e6a561f9a8c3210a867d00fb0b233b4f34067d640ff26ac65bf"
+        }
+      ],
+      "properties": [
+        {
+          "name": "pqscan:file-type",
+          "value": "ELF MIPS 32-bit BE"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-23-crypto-0",
+      "name": "ECDH",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "key-agree",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libmbedtls.so.3.6.6",
+            "offset": 16348,
+            "additionalContext": "string: mbedtls_ecdh_"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libmbedtls.so.3.6.6",
+            "offset": 16878,
+            "additionalContext": "string: mbedtls_ecdh_"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libmbedtls.so.3.6.6",
+            "offset": 17144,
+            "additionalContext": "string: mbedtls_ecdh_"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libmbedtls.so.3.6.6",
+            "offset": 16348,
+            "additionalContext": "import: imports mbedtls_ecdh_*"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libmbedtls.so.3.6.6",
+            "offset": 16878,
+            "additionalContext": "import: imports mbedtls_ecdh_*"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libmbedtls.so.3.6.6",
+            "offset": 17144,
+            "additionalContext": "import: imports mbedtls_ecdh_*"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "quantum-vulnerable"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "high"
+        },
+        {
+          "name": "pqscan:recommendation",
+          "value": "Replace with ML-KEM or hybrid X25519MLKEM768"
+        },
+        {
+          "name": "pqscan:imported-from",
+          "value": "squashfs@0x29d928/usr/lib/libmbedcrypto.so.3.6.6"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-23-crypto-1",
+      "name": "DH",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "key-agree",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libmbedtls.so.3.6.6",
+            "offset": 15216,
+            "additionalContext": "string: mbedtls_dhm_"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libmbedtls.so.3.6.6",
+            "offset": 16331,
+            "additionalContext": "string: mbedtls_dhm_"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libmbedtls.so.3.6.6",
+            "offset": 16861,
+            "additionalContext": "string: mbedtls_dhm_"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libmbedtls.so.3.6.6",
+            "offset": 15216,
+            "additionalContext": "import: imports mbedtls_dhm_*"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libmbedtls.so.3.6.6",
+            "offset": 16331,
+            "additionalContext": "import: imports mbedtls_dhm_*"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libmbedtls.so.3.6.6",
+            "offset": 16861,
+            "additionalContext": "import: imports mbedtls_dhm_*"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "quantum-vulnerable"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "high"
+        },
+        {
+          "name": "pqscan:recommendation",
+          "value": "Replace with ML-KEM"
+        },
+        {
+          "name": "pqscan:imported-from",
+          "value": "squashfs@0x29d928/usr/lib/libmbedcrypto.so.3.6.6"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "file-23-lib-0",
+      "name": "mbed TLS",
+      "description": "libmbedx509.so.7"
+    },
+    {
+      "type": "file",
+      "bom-ref": "file-24",
+      "name": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libmbedx509.so.3.6.6",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "9b1523075d6ab0408605f0f1f94be4e2577af4451ec60e3116c685fc983d49ad"
+        }
+      ],
+      "properties": [
+        {
+          "name": "pqscan:file-type",
+          "value": "ELF MIPS 32-bit BE"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "file-24-lib-0",
+      "name": "mbed TLS",
+      "description": "libmbedcrypto.so.16"
+    },
+    {
+      "type": "file",
+      "bom-ref": "file-25",
+      "name": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libuclient.so",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "e0bec35a4586bae3b9e02ffc346941df1b81c09784f83fcccc7443b7f054198e"
+        }
+      ],
+      "properties": [
+        {
+          "name": "pqscan:file-type",
+          "value": "ELF MIPS 32-bit BE"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-25-crypto-0",
+      "name": "MD5",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "hash",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libuclient.so",
+            "offset": 3839,
+            "additionalContext": "import: imports *md5*"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libuclient.so",
+            "offset": 3849,
+            "additionalContext": "import: imports *md5*"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/libuclient.so",
+            "offset": 3858,
+            "additionalContext": "import: imports *md5*"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "classically-weak"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "medium"
+        },
+        {
+          "name": "pqscan:recommendation",
+          "value": "Collisions are practical today"
+        },
+        {
+          "name": "pqscan:imported-from",
+          "value": "squashfs@0x29d928/lib/libubox.so.20260213"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "file-26",
+      "name": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/rpcd/file.so",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f050629a516c5d54a7eb73e55cac1d326f97dd23419ae406d2a8c7d50d5d1d3a"
+        }
+      ],
+      "properties": [
+        {
+          "name": "pqscan:file-type",
+          "value": "ELF MIPS 32-bit BE"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-26-crypto-0",
+      "name": "MD5",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "hash",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/rpcd/file.so",
+            "offset": 2927,
+            "additionalContext": "import: imports *md5*"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "classically-weak"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "medium"
+        },
+        {
+          "name": "pqscan:recommendation",
+          "value": "Collisions are practical today"
+        },
+        {
+          "name": "pqscan:imported-from",
+          "value": "squashfs@0x29d928/lib/libubox.so.20260213"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "file-27",
+      "name": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/ucode/digest.so",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "b5d971788c0e4a109e6ff5751d82812cd94a6f4c2c2f821e9d8d52a40291e756"
+        }
+      ],
+      "properties": [
+        {
+          "name": "pqscan:file-type",
+          "value": "ELF MIPS 32-bit BE"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-27-crypto-0",
+      "name": "SHA-256",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "hash",
+          "nistQuantumSecurityLevel": 2
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/ucode/digest.so",
+            "offset": 27904,
+            "additionalContext": "constant: SHA-256 round constants"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/ucode/digest.so",
+            "offset": 27872,
+            "additionalContext": "constant: SHA-256 initial hash"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/ucode/digest.so",
+            "offset": 27904,
+            "additionalContext": "constant: SHA-256 constants as immediates (64/64)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/ucode/digest.so",
+            "offset": 27908,
+            "additionalContext": "constant: SHA-256 constants as immediates (64/64)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/ucode/digest.so",
+            "offset": 27912,
+            "additionalContext": "constant: SHA-256 constants as immediates (64/64)"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "quantum-resistant"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "high"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-27-crypto-1",
+      "name": "SHA-512",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "hash",
+          "nistQuantumSecurityLevel": 4
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/ucode/digest.so",
+            "offset": 27232,
+            "additionalContext": "constant: SHA-512 round constants"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/ucode/digest.so",
+            "offset": 27168,
+            "additionalContext": "constant: SHA-512 initial hash"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/ucode/digest.so",
+            "offset": 27232,
+            "additionalContext": "constant: SHA-512 constants as immediates (80/80)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/ucode/digest.so",
+            "offset": 27240,
+            "additionalContext": "constant: SHA-512 constants as immediates (80/80)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/ucode/digest.so",
+            "offset": 27248,
+            "additionalContext": "constant: SHA-512 constants as immediates (80/80)"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "quantum-resistant"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "high"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-27-crypto-2",
+      "name": "SHA-1",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "hash",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/ucode/digest.so",
+            "offset": 20872,
+            "additionalContext": "constant: SHA-1 initial hash (5 words)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/ucode/digest.so",
+            "offset": 12948,
+            "additionalContext": "constant: SHA-1 round constants as immediates (4/4)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/ucode/digest.so",
+            "offset": 12952,
+            "additionalContext": "constant: SHA-1 round constants as immediates (4/4)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/ucode/digest.so",
+            "offset": 20832,
+            "additionalContext": "constant: SHA-1 round constants as immediates (4/4)"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "classically-weak"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "high"
+        },
+        {
+          "name": "pqscan:recommendation",
+          "value": "Collisions are practical today"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-27-crypto-3",
+      "name": "MD5",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "hash",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/ucode/digest.so",
+            "offset": 15532,
+            "additionalContext": "constant: MD5 constants as immediates (63/64)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/ucode/digest.so",
+            "offset": 15536,
+            "additionalContext": "constant: MD5 constants as immediates (63/64)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/ucode/digest.so",
+            "offset": 15540,
+            "additionalContext": "constant: MD5 constants as immediates (63/64)"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "classically-weak"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "medium"
+        },
+        {
+          "name": "pqscan:recommendation",
+          "value": "Collisions are practical today"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "file-28",
+      "name": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/lib/ucode/luci/core.so",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "a87175bbce1f7323068108f7602c1ded87f835e65b73b5931e18309c84c92145"
+        }
+      ],
+      "properties": [
+        {
+          "name": "pqscan:file-type",
+          "value": "ELF MIPS 32-bit BE"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "file-29",
+      "name": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/sbin/dropbear",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "298bc18dfc20f30f14ae5509a19fdcb8c958990452f3fb291b05d061011998fd"
+        }
+      ],
+      "properties": [
+        {
+          "name": "pqscan:file-type",
+          "value": "ELF MIPS 32-bit BE"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-29-crypto-0",
+      "name": "AES",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "block-cipher"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/sbin/dropbear",
+            "offset": 225428,
+            "additionalContext": "constant: AES T-table (Te0)"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "review"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "high"
+        },
+        {
+          "name": "pqscan:recommendation",
+          "value": "Key size unknown: AES-256 is quantum-safe, AES-128 is weakened by Grover"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-29-crypto-1",
+      "name": "SHA-256",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "hash",
+          "nistQuantumSecurityLevel": 2
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/sbin/dropbear",
+            "offset": 229568,
+            "additionalContext": "constant: SHA-256 round constants"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/sbin/dropbear",
+            "offset": 229568,
+            "additionalContext": "constant: SHA-256 constants as immediates (64/64)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/sbin/dropbear",
+            "offset": 229572,
+            "additionalContext": "constant: SHA-256 constants as immediates (64/64)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/sbin/dropbear",
+            "offset": 229576,
+            "additionalContext": "constant: SHA-256 constants as immediates (64/64)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/sbin/dropbear",
+            "offset": 85404,
+            "additionalContext": "constant: SHA-256/BLAKE2s initial values built by MIPS instructions (8/8)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/sbin/dropbear",
+            "offset": 85416,
+            "additionalContext": "constant: SHA-256/BLAKE2s initial values built by MIPS instructions (8/8)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/sbin/dropbear",
+            "offset": 85428,
+            "additionalContext": "constant: SHA-256/BLAKE2s initial values built by MIPS instructions (8/8)"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "quantum-resistant"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "high"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-29-crypto-2",
+      "name": "SHA-512",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "hash",
+          "nistQuantumSecurityLevel": 4
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/sbin/dropbear",
+            "offset": 229824,
+            "additionalContext": "constant: SHA-512 round constants"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/sbin/dropbear",
+            "offset": 229824,
+            "additionalContext": "constant: SHA-512 constants as immediates (80/80)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/sbin/dropbear",
+            "offset": 229832,
+            "additionalContext": "constant: SHA-512 constants as immediates (80/80)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/sbin/dropbear",
+            "offset": 229840,
+            "additionalContext": "constant: SHA-512 constants as immediates (80/80)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/sbin/dropbear",
+            "offset": 81960,
+            "additionalContext": "constant: SHA-512/BLAKE2b initial values built by MIPS instructions (16/16)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/sbin/dropbear",
+            "offset": 81964,
+            "additionalContext": "constant: SHA-512/BLAKE2b initial values built by MIPS instructions (16/16)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/sbin/dropbear",
+            "offset": 81984,
+            "additionalContext": "constant: SHA-512/BLAKE2b initial values built by MIPS instructions (16/16)"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "quantum-resistant"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "high"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-29-crypto-3",
+      "name": "RSA",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "pke",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/sbin/dropbear",
+            "offset": 211776,
+            "additionalContext": "string: ssh-rsa"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/sbin/dropbear",
+            "offset": 207104,
+            "additionalContext": "string: rsa-sha2-256"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "quantum-vulnerable"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "high"
+        },
+        {
+          "name": "pqscan:recommendation",
+          "value": "Replace with ML-KEM (encryption) / ML-DSA (signatures)"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-29-crypto-4",
+      "name": "Ed25519",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/sbin/dropbear",
+            "offset": 211476,
+            "additionalContext": "string: ssh-ed25519"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/sbin/dropbear",
+            "offset": 211491,
+            "additionalContext": "string: ssh-ed25519"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "quantum-vulnerable"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "high"
+        },
+        {
+          "name": "pqscan:recommendation",
+          "value": "Replace with ML-DSA or SLH-DSA"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-29-crypto-5",
+      "name": "X25519",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "key-agree",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/sbin/dropbear",
+            "offset": 211672,
+            "additionalContext": "string: curve25519-sha256"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/sbin/dropbear",
+            "offset": 211692,
+            "additionalContext": "string: curve25519-sha256"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "quantum-vulnerable"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "high"
+        },
+        {
+          "name": "pqscan:recommendation",
+          "value": "Use hybrid X25519MLKEM768"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-29-crypto-6",
+      "name": "DH",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "key-agree",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/sbin/dropbear",
+            "offset": 211724,
+            "additionalContext": "string: diffie-hellman-group"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/sbin/dropbear",
+            "offset": 211724,
+            "additionalContext": "string: diffie-hellman-group14-sha256"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "quantum-vulnerable"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "high"
+        },
+        {
+          "name": "pqscan:recommendation",
+          "value": "Replace with ML-KEM"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-29-crypto-7",
+      "name": "NTRU Prime (sntrup761)",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "kem"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/sbin/dropbear",
+            "offset": 211612,
+            "additionalContext": "string: sntrup761"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/sbin/dropbear",
+            "offset": 211636,
+            "additionalContext": "string: sntrup761"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/sbin/dropbear",
+            "offset": 211612,
+            "additionalContext": "string: sntrup761x25519-sha512"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/sbin/dropbear",
+            "offset": 211636,
+            "additionalContext": "string: sntrup761x25519-sha512"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "quantum-resistant"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "high"
+        },
+        {
+          "name": "pqscan:recommendation",
+          "value": "Post-quantum KEM, hybrid with X25519 in SSH; not NIST-standardised (ML-KEM hybrids are the compliance target)"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-29-crypto-8",
+      "name": "Salsa20/ChaCha20",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "stream-cipher",
+          "nistQuantumSecurityLevel": 5
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/sbin/dropbear",
+            "offset": 193512,
+            "additionalContext": "constant: sigma 'expand 32-byte k' built by MIPS instructions (4/4)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/sbin/dropbear",
+            "offset": 193524,
+            "additionalContext": "constant: sigma 'expand 32-byte k' built by MIPS instructions (4/4)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/sbin/dropbear",
+            "offset": 193536,
+            "additionalContext": "constant: sigma 'expand 32-byte k' built by MIPS instructions (4/4)"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "quantum-resistant"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "high"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "file-29-lib-0",
+      "name": "Dropbear SSH",
+      "description": "SSH-2.0-dropbear"
+    },
+    {
+      "type": "file",
+      "bom-ref": "file-30",
+      "name": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/sbin/odhcp6c",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "43375f2b80fa896db32cde230cb45e058d6ebe1983835bbd6f2e5b273bed281a"
+        }
+      ],
+      "properties": [
+        {
+          "name": "pqscan:file-type",
+          "value": "ELF MIPS 32-bit BE"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-30-crypto-0",
+      "name": "MD5",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "hash",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/sbin/odhcp6c",
+            "offset": 3487,
+            "additionalContext": "import: imports *md5*"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/sbin/odhcp6c",
+            "offset": 3602,
+            "additionalContext": "import: imports *md5*"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/sbin/odhcp6c",
+            "offset": 3617,
+            "additionalContext": "import: imports *md5*"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "classically-weak"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "medium"
+        },
+        {
+          "name": "pqscan:recommendation",
+          "value": "Collisions are practical today"
+        },
+        {
+          "name": "pqscan:imported-from",
+          "value": "squashfs@0x29d928/lib/libubox.so.20260213"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "file-31",
+      "name": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/sbin/odhcpd",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "9d050e0c7b6d0a8402b408bf044f8577e0226255464c3b669b56ae7b1c0cf5be"
+        }
+      ],
+      "properties": [
+        {
+          "name": "pqscan:file-type",
+          "value": "ELF MIPS 32-bit BE"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-31-crypto-0",
+      "name": "MD5",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "hash",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/sbin/odhcpd",
+            "offset": 7659,
+            "additionalContext": "import: imports *md5*"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/sbin/odhcpd",
+            "offset": 7885,
+            "additionalContext": "import: imports *md5*"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/sbin/odhcpd",
+            "offset": 7940,
+            "additionalContext": "import: imports *md5*"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "classically-weak"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "medium"
+        },
+        {
+          "name": "pqscan:recommendation",
+          "value": "Collisions are practical today"
+        },
+        {
+          "name": "pqscan:imported-from",
+          "value": "squashfs@0x29d928/lib/libubox.so.20260213"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "file-32",
+      "name": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/sbin/pppd",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "811842279e338aab6ae9befb3be66b12a03c9ea5e516a5c6ea0647db1f23f851"
+        }
+      ],
+      "properties": [
+        {
+          "name": "pqscan:file-type",
+          "value": "ELF MIPS 32-bit BE"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-32-crypto-0",
+      "name": "SHA-1",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "hash",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/sbin/pppd",
+            "offset": 173172,
+            "additionalContext": "constant: SHA-1 initial hash (5 words)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/sbin/pppd",
+            "offset": 120912,
+            "additionalContext": "constant: SHA-1 round constants as immediates (4/4)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/sbin/pppd",
+            "offset": 120916,
+            "additionalContext": "constant: SHA-1 round constants as immediates (4/4)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/sbin/pppd",
+            "offset": 173040,
+            "additionalContext": "constant: SHA-1 round constants as immediates (4/4)"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "classically-weak"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "high"
+        },
+        {
+          "name": "pqscan:recommendation",
+          "value": "Collisions are practical today"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-32-crypto-1",
+      "name": "MD5",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "hash",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/sbin/pppd",
+            "offset": 118988,
+            "additionalContext": "constant: MD5 sine table"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/sbin/pppd",
+            "offset": 118988,
+            "additionalContext": "constant: MD5 constants as immediates (63/64)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/sbin/pppd",
+            "offset": 118992,
+            "additionalContext": "constant: MD5 constants as immediates (63/64)"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/sbin/pppd",
+            "offset": 118996,
+            "additionalContext": "constant: MD5 constants as immediates (63/64)"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "classically-weak"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "high"
+        },
+        {
+          "name": "pqscan:recommendation",
+          "value": "Collisions are practical today"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-32-crypto-2",
+      "name": "DES/3DES",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "block-cipher",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/sbin/pppd",
+            "offset": 217456,
+            "additionalContext": "constant: DES SP tables (SSLeay layout: OpenSSL, LibreSSL, pppd)"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "classically-weak"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "high"
+        },
+        {
+          "name": "pqscan:recommendation",
+          "value": "Deprecated"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "file-33",
+      "name": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/sbin/px5g",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "4665864ec5e897ea1c8eb28c2f7b7721a71ffa7630818b7b56943386b331c1a8"
+        }
+      ],
+      "properties": [
+        {
+          "name": "pqscan:file-type",
+          "value": "ELF MIPS 32-bit BE"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-33-crypto-0",
+      "name": "RSA",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "pke",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/sbin/px5g",
+            "offset": 2997,
+            "additionalContext": "string: mbedtls_rsa_"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/sbin/px5g",
+            "offset": 2997,
+            "additionalContext": "import: imports mbedtls_rsa_*"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "quantum-vulnerable"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "high"
+        },
+        {
+          "name": "pqscan:recommendation",
+          "value": "Replace with ML-KEM (encryption) / ML-DSA (signatures)"
+        },
+        {
+          "name": "pqscan:imported-from",
+          "value": "squashfs@0x29d928/usr/lib/libmbedcrypto.so.3.6.6"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-33-crypto-1",
+      "name": "ECC (generic)",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "other",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/sbin/px5g",
+            "offset": 2944,
+            "additionalContext": "import: imports mbedtls_ecp_*"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/sbin/px5g",
+            "offset": 2964,
+            "additionalContext": "import: imports mbedtls_ecp_*"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "quantum-vulnerable"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "high"
+        },
+        {
+          "name": "pqscan:recommendation",
+          "value": "Elliptic-curve API in use"
+        },
+        {
+          "name": "pqscan:imported-from",
+          "value": "squashfs@0x29d928/usr/lib/libmbedcrypto.so.3.6.6"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "file-33-lib-0",
+      "name": "mbed TLS",
+      "description": "libmbedtls.so.21"
+    },
+    {
+      "type": "file",
+      "bom-ref": "file-34",
+      "name": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/sbin/uhttpd",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "38d5785343bd1ee68f7e23e40de744af84374c98395e8da39081efc5b6fb9ac4"
+        }
+      ],
+      "properties": [
+        {
+          "name": "pqscan:file-type",
+          "value": "ELF MIPS 32-bit BE"
+        }
+      ]
+    },
+    {
+      "type": "file",
+      "bom-ref": "file-35",
+      "name": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/sbin/wpad",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "fde6be829d439cc55a50bf4b1608fdcadd2ab844895ee69b7900522756bd7094"
+        }
+      ],
+      "properties": [
+        {
+          "name": "pqscan:file-type",
+          "value": "ELF MIPS 32-bit BE"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-35-crypto-0",
+      "name": "RSA",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "pke",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/sbin/wpad",
+            "offset": 9520,
+            "additionalContext": "string: mbedtls_rsa_"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/sbin/wpad",
+            "offset": 9520,
+            "additionalContext": "import: imports mbedtls_rsa_*"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "quantum-vulnerable"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "high"
+        },
+        {
+          "name": "pqscan:recommendation",
+          "value": "Replace with ML-KEM (encryption) / ML-DSA (signatures)"
+        },
+        {
+          "name": "pqscan:imported-from",
+          "value": "squashfs@0x29d928/usr/lib/libmbedcrypto.so.3.6.6"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-35-crypto-1",
+      "name": "ECDH",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "key-agree",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/sbin/wpad",
+            "offset": 12237,
+            "additionalContext": "string: mbedtls_ecdh_"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/sbin/wpad",
+            "offset": 12301,
+            "additionalContext": "string: mbedtls_ecdh_"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/sbin/wpad",
+            "offset": 12320,
+            "additionalContext": "string: mbedtls_ecdh_"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/sbin/wpad",
+            "offset": 12237,
+            "additionalContext": "import: imports mbedtls_ecdh_*"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/sbin/wpad",
+            "offset": 12301,
+            "additionalContext": "import: imports mbedtls_ecdh_*"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/sbin/wpad",
+            "offset": 12320,
+            "additionalContext": "import: imports mbedtls_ecdh_*"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "quantum-vulnerable"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "high"
+        },
+        {
+          "name": "pqscan:recommendation",
+          "value": "Replace with ML-KEM or hybrid X25519MLKEM768"
+        },
+        {
+          "name": "pqscan:imported-from",
+          "value": "squashfs@0x29d928/usr/lib/libmbedcrypto.so.3.6.6"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-35-crypto-2",
+      "name": "ECC (generic)",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "other",
+          "nistQuantumSecurityLevel": 0
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/sbin/wpad",
+            "offset": 12457,
+            "additionalContext": "string: mbedtls_ecp_mul"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/sbin/wpad",
+            "offset": 12476,
+            "additionalContext": "string: mbedtls_ecp_mul"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/sbin/wpad",
+            "offset": 10628,
+            "additionalContext": "import: imports mbedtls_ecp_*"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/sbin/wpad",
+            "offset": 10670,
+            "additionalContext": "import: imports mbedtls_ecp_*"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/sbin/wpad",
+            "offset": 10691,
+            "additionalContext": "import: imports mbedtls_ecp_*"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "quantum-vulnerable"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "high"
+        },
+        {
+          "name": "pqscan:recommendation",
+          "value": "Elliptic-curve API in use"
+        },
+        {
+          "name": "pqscan:imported-from",
+          "value": "squashfs@0x29d928/usr/lib/libmbedcrypto.so.3.6.6"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "file-35-crypto-3",
+      "name": "AES",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "block-cipher"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/sbin/wpad",
+            "offset": 13179,
+            "additionalContext": "import: imports mbedtls_aes_*"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/sbin/wpad",
+            "offset": 13196,
+            "additionalContext": "import: imports mbedtls_aes_*"
+          },
+          {
+            "location": "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin!squashfs@0x29d928/usr/sbin/wpad",
+            "offset": 13219,
+            "additionalContext": "import: imports mbedtls_aes_*"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqscan:risk",
+          "value": "review"
+        },
+        {
+          "name": "pqscan:confidence",
+          "value": "high"
+        },
+        {
+          "name": "pqscan:recommendation",
+          "value": "Key size unknown: AES-256 is quantum-safe, AES-128 is weakened by Grover"
+        },
+        {
+          "name": "pqscan:imported-from",
+          "value": "squashfs@0x29d928/usr/lib/libmbedcrypto.so.3.6.6"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "file-35-lib-0",
+      "name": "mbed TLS",
+      "description": "libmbedcrypto.so.16"
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "file-1",
+      "dependsOn": [
+        "file-1-crypto-0",
+        "file-1-crypto-1",
+        "file-1-crypto-2",
+        "file-1-crypto-3"
+      ]
+    },
+    {
+      "ref": "file-2",
+      "dependsOn": [
+        "file-2-crypto-0",
+        "file-2-crypto-1",
+        "file-2-crypto-2",
+        "file-6"
+      ]
+    },
+    {
+      "ref": "file-3",
+      "dependsOn": [
+        "file-3-crypto-0",
+        "file-3-crypto-1",
+        "file-3-crypto-2",
+        "file-3-key-0"
+      ]
+    },
+    {
+      "ref": "file-4",
+      "dependsOn": [
+        "file-4-crypto-0",
+        "file-4-crypto-1",
+        "file-4-key-0"
+      ]
+    },
+    {
+      "ref": "file-5",
+      "dependsOn": [
+        "file-5-crypto-0",
+        "file-5-crypto-1",
+        "file-5-crypto-2",
+        "file-5-crypto-3",
+        "file-5-crypto-4",
+        "file-5-crypto-5",
+        "file-5-crypto-6",
+        "file-5-key-0",
+        "file-5-key-1",
+        "file-5-key-2",
+        "file-5-key-3",
+        "file-5-key-4"
+      ]
+    },
+    {
+      "ref": "file-6",
+      "dependsOn": [
+        "file-6-crypto-0",
+        "file-6-crypto-1",
+        "file-6-crypto-2",
+        "file-6-crypto-3",
+        "file-6-crypto-4"
+      ]
+    },
+    {
+      "ref": "file-7",
+      "dependsOn": [
+        "file-7-crypto-0",
+        "file-8"
+      ]
+    },
+    {
+      "ref": "file-8",
+      "dependsOn": [
+        "file-8-crypto-0"
+      ]
+    },
+    {
+      "ref": "file-9",
+      "dependsOn": [
+        "file-9-lib-0",
+        "file-23",
+        "file-24",
+        "file-22"
+      ]
+    },
+    {
+      "ref": "file-10",
+      "dependsOn": [
+        "file-10-crypto-0",
+        "file-10-crypto-1"
+      ]
+    },
+    {
+      "ref": "file-11",
+      "dependsOn": [
+        "file-11-crypto-0"
+      ]
+    },
+    {
+      "ref": "file-12",
+      "dependsOn": [
+        "file-12-crypto-0"
+      ]
+    },
+    {
+      "ref": "file-13",
+      "dependsOn": [
+        "file-13-crypto-0"
+      ]
+    },
+    {
+      "ref": "file-14",
+      "dependsOn": [
+        "file-14-crypto-0"
+      ]
+    },
+    {
+      "ref": "file-15",
+      "dependsOn": [
+        "file-15-crypto-0"
+      ]
+    },
+    {
+      "ref": "file-16",
+      "dependsOn": [
+        "file-16-crypto-0",
+        "file-8"
+      ]
+    },
+    {
+      "ref": "file-17",
+      "dependsOn": [
+        "file-17-crypto-0",
+        "file-8"
+      ]
+    },
+    {
+      "ref": "file-18",
+      "dependsOn": [
+        "file-6"
+      ]
+    },
+    {
+      "ref": "file-19",
+      "dependsOn": [
+        "file-19-crypto-0"
+      ]
+    },
+    {
+      "ref": "file-20",
+      "dependsOn": [
+        "file-20-lib-0",
+        "file-22"
+      ]
+    },
+    {
+      "ref": "file-21",
+      "dependsOn": [
+        "file-21-crypto-0",
+        "file-21-crypto-1"
+      ]
+    },
+    {
+      "ref": "file-22",
+      "dependsOn": [
+        "file-22-crypto-0",
+        "file-22-crypto-1",
+        "file-22-crypto-2",
+        "file-22-crypto-3",
+        "file-22-crypto-4",
+        "file-22-crypto-5",
+        "file-22-crypto-6",
+        "file-22-crypto-7",
+        "file-22-crypto-8",
+        "file-22-crypto-9",
+        "file-22-crypto-10",
+        "file-22-crypto-11",
+        "file-22-crypto-12",
+        "file-22-crypto-13",
+        "file-22-crypto-14",
+        "file-22-crypto-15",
+        "file-22-crypto-16",
+        "file-22-lib-0"
+      ]
+    },
+    {
+      "ref": "file-23",
+      "dependsOn": [
+        "file-23-crypto-0",
+        "file-23-crypto-1",
+        "file-23-lib-0",
+        "file-24",
+        "file-22"
+      ]
+    },
+    {
+      "ref": "file-24",
+      "dependsOn": [
+        "file-24-lib-0",
+        "file-22"
+      ]
+    },
+    {
+      "ref": "file-25",
+      "dependsOn": [
+        "file-25-crypto-0",
+        "file-8",
+        "file-9"
+      ]
+    },
+    {
+      "ref": "file-26",
+      "dependsOn": [
+        "file-26-crypto-0",
+        "file-8"
+      ]
+    },
+    {
+      "ref": "file-27",
+      "dependsOn": [
+        "file-27-crypto-0",
+        "file-27-crypto-1",
+        "file-27-crypto-2",
+        "file-27-crypto-3"
+      ]
+    },
+    {
+      "ref": "file-28",
+      "dependsOn": [
+        "file-6"
+      ]
+    },
+    {
+      "ref": "file-29",
+      "dependsOn": [
+        "file-29-crypto-0",
+        "file-29-crypto-1",
+        "file-29-crypto-2",
+        "file-29-crypto-3",
+        "file-29-crypto-4",
+        "file-29-crypto-5",
+        "file-29-crypto-6",
+        "file-29-crypto-7",
+        "file-29-crypto-8",
+        "file-29-lib-0",
+        "file-6"
+      ]
+    },
+    {
+      "ref": "file-30",
+      "dependsOn": [
+        "file-30-crypto-0",
+        "file-8"
+      ]
+    },
+    {
+      "ref": "file-31",
+      "dependsOn": [
+        "file-31-crypto-0",
+        "file-8"
+      ]
+    },
+    {
+      "ref": "file-32",
+      "dependsOn": [
+        "file-32-crypto-0",
+        "file-32-crypto-1",
+        "file-32-crypto-2",
+        "file-6"
+      ]
+    },
+    {
+      "ref": "file-33",
+      "dependsOn": [
+        "file-33-crypto-0",
+        "file-33-crypto-1",
+        "file-33-lib-0",
+        "file-24",
+        "file-22"
+      ]
+    },
+    {
+      "ref": "file-34",
+      "dependsOn": [
+        "file-6",
+        "file-9"
+      ]
+    },
+    {
+      "ref": "file-35",
+      "dependsOn": [
+        "file-35-crypto-0",
+        "file-35-crypto-1",
+        "file-35-crypto-2",
+        "file-35-crypto-3",
+        "file-35-lib-0",
+        "file-22"
+      ]
+    },
+    {
+      "ref": "file-0",
+      "dependsOn": [
+        "file-1",
+        "file-2",
+        "file-3",
+        "file-4",
+        "file-5",
+        "file-6",
+        "file-7",
+        "file-8",
+        "file-9",
+        "file-10",
+        "file-11",
+        "file-12",
+        "file-13",
+        "file-14",
+        "file-15",
+        "file-16",
+        "file-17",
+        "file-18",
+        "file-19",
+        "file-20",
+        "file-21",
+        "file-22",
+        "file-23",
+        "file-24",
+        "file-25",
+        "file-26",
+        "file-27",
+        "file-28",
+        "file-29",
+        "file-30",
+        "file-31",
+        "file-32",
+        "file-33",
+        "file-34",
+        "file-35"
+      ]
+    }
+  ]
+}

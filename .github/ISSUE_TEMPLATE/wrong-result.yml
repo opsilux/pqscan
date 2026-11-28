@@ -1,0 +1,39 @@
+name: Wrong result on a firmware image
+description: pqscan misses an algorithm, reports one that is not there, or cannot unpack a format.
+labels: ["detection"]
+body:
+  - type: input
+    id: image
+    attributes:
+      label: Public link to the image
+      description: The vendor's download page or file URL. Please do not attach firmware.
+    validations:
+      required: true
+  - type: input
+    id: sha256
+    attributes:
+      label: SHA-256 of the image
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: pqscan version
+      placeholder: pqscan 0.17.0
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: Command and output
+      description: The command you ran and the relevant part of its output.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+      description: For example "OpenSSL 3.0 in /usr/lib/libcrypto.so.3 is not reported", and how you know it is there.
+    validations:
+      required: true

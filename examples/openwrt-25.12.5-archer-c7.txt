@@ -1,0 +1,90 @@
+
+openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin  [firmware image, 7.1 MB]  sha256 30df338072afb306...
+   firmware: OpenWrt 25.12.5 (r33051-f5dae5ece4), target ath79/generic, board tplink_archer-c7-v2
+   unpacked 1,195 items (21.9 MB):
+     - lzma @0x200: 2.6 MB -> 8.7 MB (Linux kernel 6.12.94)
+     - squashfs 4.0 (xz) @0x29d928, 870 files
+     - inside lzma@0x200 [Linux kernel 6.12.94]: cpio @0x8b8448
+     - inside /lib/apk/db/scripts.tar.gz: gzip @0x0: 12.5 KB -> 340.0 KB
+     - inside /lib/apk/db/scripts.tar.gz!gzip@0x0: tar @0x0, 322 files
+     - inside /usr/bin/apk: gzip @0x216b0: 6.4 KB -> 21.3 KB
+   cryptography found in 29 of 1,196 items
+
+   !! QUANTUM-VULNERABLE
+      ECC (generic)                  high      5 files  /etc/apk/keys/openwrt-25.12.pem, /etc/ssl/certs/ca-certificates.crt, /usr/lib/libmbedcrypto.so.3.6.6 (+2 more)
+      RSA                            high      5 files  /etc/ssl/certs/ca-certificates.crt, /usr/lib/libmbedcrypto.so.3.6.6, /usr/sbin/dropbear (+2 more)
+      DH                             high      3 files  /usr/lib/libmbedcrypto.so.3.6.6, /usr/lib/libmbedtls.so.3.6.6, /usr/sbin/dropbear
+      ECC P-256                      high      3 files  /etc/apk/keys/openwrt-25.12.pem, /etc/ssl/certs/ca-certificates.crt, /usr/lib/libmbedcrypto.so.3.6.6
+      ECDH                           high      3 files  /usr/lib/libmbedcrypto.so.3.6.6, /usr/lib/libmbedtls.so.3.6.6, /usr/sbin/wpad
+      Ed25519                        high      3 files  /etc/opkg/keys/8a11255d14aef6c8, /usr/bin/usign, /usr/sbin/dropbear
+      ECC P-384                      high      2 files  /etc/ssl/certs/ca-certificates.crt, /usr/lib/libmbedcrypto.so.3.6.6
+      ECC P-521                      high      2 files  /etc/ssl/certs/ca-certificates.crt, /usr/lib/libmbedcrypto.so.3.6.6
+      ECDSA                          high      2 files  /etc/ssl/certs/ca-certificates.crt, /usr/lib/libmbedcrypto.so.3.6.6
+      ECC secp256k1                  high      1 file   /usr/lib/libmbedcrypto.so.3.6.6
+      X25519                         high      1 file   /usr/sbin/dropbear
+
+   !  CLASSICALLY WEAK
+      MD5                            high     13 files  /bin/busybox, /lib/libc.so, /lib/libfstools.so (+10 more)
+      SHA-1                          high      5 files  lzma@0x200 [Linux kernel 6.12.94], /bin/busybox, /usr/lib/libmbedcrypto.so.3.6.6 (+2 more)
+      DES/3DES                       high      3 files  /lib/libc.so, /usr/lib/libmbedcrypto.so.3.6.6, /usr/sbin/pppd
+      Blowfish                       high      1 file   /lib/libc.so
+
+   ~  REVIEW
+      AES                            high      5 files  lzma@0x200 [Linux kernel 6.12.94], /lib/modules/6.12.94/mac80211.ko, /lib/modules/6.12.94/modules.builtin.modinfo (+2 more)
+      AES-128                        medium    1 file   /usr/lib/libmbedcrypto.so.3.6.6
+
+   ok QUANTUM-RESISTANT
+      SHA-256                        high      7 files  lzma@0x200 [Linux kernel 6.12.94], /bin/busybox, /lib/libc.so (+4 more)
+      SHA-512                        high      7 files  /lib/libc.so, /lib/modules/6.12.94/drbg.ko, /lib/modules/6.12.94/sha512_generic.ko (+4 more)
+      SHA-3/Keccak                   high      3 files  /lib/modules/6.12.94/jitterentropy_rng.ko, /lib/modules/6.12.94/sha3_generic.ko, /sbin/urngd
+      Salsa20/ChaCha20               high      3 files  lzma@0x200 [Linux kernel 6.12.94], /usr/lib/libmbedcrypto.so.3.6.6, /usr/sbin/dropbear
+      AES-256                        medium    1 file   /usr/lib/libmbedcrypto.so.3.6.6
+      NTRU Prime (sntrup761)         high      1 file   /usr/sbin/dropbear
+
+   i  INFO
+      Embedded public key            high      2 files  /etc/apk/keys/openwrt-25.12.pem, /etc/opkg/keys/8a11255d14aef6c8
+      X.509 certificate              high      1 file   /etc/ssl/certs/ca-certificates.crt
+
+   i  LIBRARIES
+      Dropbear SSH                   SSH-2.0-dropbear
+      mbed TLS                       libmbedcrypto.so.16 (x4), libmbedtls.so.21 (x2), libmbedx509.so.7
+
+   >  WHO USES THE CRYPTOGRAPHY (functions imported from other files)
+      /usr/lib/libmbedcrypto.so.3.6.6
+         DH                           libmbedtls.so.3.6.6
+         ECC (generic)                px5g, wpad
+         ECDH                         libmbedtls.so.3.6.6, wpad
+         RSA                          px5g, wpad
+         AES                          wpad
+         cipher API                   libmbedtls.so.3.6.6, wpad
+         hash and MAC API             apk, libmbedtls.so.3.6.6, libmbedx509.so.3.6.6, wpad
+         public-key API               apk, libmbedtls.so.3.6.6, libmbedx509.so.3.6.6, libustream-ssl.so, px5g (+1 more)
+         not imported directly        ECDSA, DES/3DES, MD5, SHA-1, SHA-256, SHA-3/Keccak, SHA-512, Salsa20/ChaCha20
+         also inside                  ECC P-256, ECC P-384, ECC P-521, ECC secp256k1
+         loaded by                    apk, px5g, uclient-fetch, uhttpd, wpad (2 by name at run time)
+      /lib/libubox.so.20260213
+         MD5                          file.so, libfstools.so, libuclient.so, mtd, odhcp6c (+2 more)
+         loaded by                    cgi-io, dnsmasq, factoryreset, init, jshn (+24 more)
+      /usr/lib/libmbedtls.so.3.6.6
+         TLS                          libustream-ssl.so
+         loaded by                    px5g, uclient-fetch, uhttpd, wpad (2 by name at run time)
+      /usr/lib/libmbedx509.so.3.6.6
+         X.509 certificates           libmbedtls.so.3.6.6, libustream-ssl.so, px5g
+         loaded by                    px5g, uclient-fetch, uhttpd, wpad (2 by name at run time)
+      /lib/libc.so
+         password hashing (crypt)     busybox, core.so, dropbear, pppd, rpcd (+1 more)
+         also inside                  Blowfish, DES/3DES, MD5
+         loaded by                    apk, askfirst, busybox, cgi-io, dnsmasq (+38 more)
+      /lib/libustream-ssl.so
+         loaded at run time           libuclient.so, uhttpd
+         loaded by                    uclient-fetch, uhttpd (2 by name at run time)
+      /usr/lib/ucode/digest.so
+         nothing imports from it      (it offers MD5, SHA-1, SHA-256, SHA-512; a program or script that builds its file name may still open it)
+      own code only: busybox (MD5, SHA-1); usign (Ed25519); dropbear (DH, Ed25519, RSA, X25519); pppd (DES/3DES, MD5, SHA-1)
+
+   (per-file evidence: --details)
+
+--- scanned 1 input(s), 1,196 items after unpacking, in 18.1s
+--- 9 items use quantum-vulnerable crypto; 0 are signed with a quantum-vulnerable signature
+--- algorithms (items): MD5 x13, SHA-256 x7, SHA-512 x7, AES x5, SHA-1 x5, ECC (generic) x5, RSA x5, Salsa20/ChaCha20 x3, ECC P-256 x3, Ed25519 x3, DES/3DES x3, SHA-3/Keccak x3, ECDH x3, DH x3, Embedded public key x2, ECDSA x2, ECC P-384 x2, ECC P-521 x2, X.509 certificate x1, Blowfish x1, ECC secp256k1 x1, AES-128 x1, AES-256 x1, X25519 x1, NTRU Prime (sntrup761) x1
+--- keys and certificates (by size): RSA-4096 x58, ECC P-384 x35, RSA-2048 x24, ECC P-256 x4, Ed25519 x1, ECC P-521 x1
