@@ -1,4 +1,26 @@
-# pqscan
+<p align="center">
+  <img src="docs/images/logo.png" width="88" alt="pqscan">
+</p>
+
+<h1 align="center">pqscan</h1>
+
+<p align="center">
+  <b>Find the cryptography inside firmware, without source code.</b><br>
+  Flags what a quantum computer breaks, shows the evidence in the machine code, writes a CycloneDX CBOM.
+</p>
+
+<p align="center">
+  <img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-0A0A0A">
+  <img alt="Python 3.9+" src="https://img.shields.io/badge/python-3.9%2B-0A0A0A">
+  <img alt="Dependencies: none" src="https://img.shields.io/badge/dependencies-none-0A0A0A">
+  <img alt="Runs offline" src="https://img.shields.io/badge/runs-offline-0A0A0A">
+  <img alt="Reads machine code: MIPS, ARM, AArch64, PowerPC, RISC-V" src="https://img.shields.io/badge/machine%20code-MIPS%20%C2%B7%20ARM%20%C2%B7%20AArch64%20%C2%B7%20PowerPC%20%C2%B7%20RISC--V-0A0A0A">
+</p>
+
+<p align="center">
+  <img src="docs/images/desktop-app.png" alt="The pqscan desktop app on OpenWrt 25.12.5: dropbear's findings, and the MIPS instructions that build ChaCha20's constant">
+  <br><sub>The desktop app on OpenWrt 25.12.5 (TP-Link Archer C7 v2). On the right, the MIPS instructions in <code>/usr/sbin/dropbear</code> that build ChaCha20's <code>"expand 32-byte k"</code> constant: a byte search never sees it.</sub>
+</p>
 
 Finds cryptography inside **compiled programs and firmware images** (no source code needed), flags what is vulnerable to quantum computers, and produces an inventory in the **CycloneDX 1.6 CBOM** format. Firmware images and archives are unpacked automatically, in memory.
 
@@ -18,6 +40,21 @@ POST-QUANTUM READINESS: progress; still quantum-vulnerable
    + post-quantum algorithms added: NTRU Prime (sntrup761)
    items using quantum-vulnerable crypto: 8 -> 9
 ```
+
+## Reports
+
+Every scan and every comparison can be written as a self-contained HTML page or an A4 PDF: the verdict in one sentence first, then each algorithm by risk with the files that use it and what to replace it with.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/report-page1.png" alt="First page of a scan report"></td>
+    <td width="50%"><img src="docs/images/diff-page1.png" alt="First page of a comparison report"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub><code>pqscan firmware.bin --pdf report.pdf</code></sub></td>
+    <td align="center"><sub><code>pqscan diff old.bin new.bin --pdf diff.pdf</code></sub></td>
+  </tr>
+</table>
 
 ## Install
 
