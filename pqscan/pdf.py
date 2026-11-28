@@ -59,7 +59,8 @@ def command(browser, page, pdf, profile):
             "--disable-extensions", "--disable-background-networking", "--disable-component-update",
             "--disable-sync", f"--user-data-dir={profile}",
             "--no-pdf-header-footer", "--print-to-pdf-no-header",  # the report prints its own footer
-            f"--print-to-pdf={pdf}", Path(page).resolve().as_uri()]
+            # abspath, not resolve(): on Python 3.9 for Windows resolve() leaves a missing relative path relative
+            f"--print-to-pdf={pdf}", Path(os.path.abspath(page)).as_uri()]
 
 
 def _is_pdf(path):
