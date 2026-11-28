@@ -1,4 +1,4 @@
-"""The main window (DESIGN.md, section 2): menu, activity bar, Explorer, editor tabs, Problems and Output,
+"""The main window: menu, activity bar, Explorer, editor tabs, Problems and Output,
 status bar. Scans run in their own process through the core's CLI (worker.py)."""
 
 import ctypes
@@ -30,8 +30,8 @@ RECENT = 8
 
 
 def _mark(height):
-    """The Opsilux mark at a given height, sharp on high-density screens."""
-    with open(os.path.join(theme.ASSETS, "opsilux-mark.svg"), "rb") as fh:
+    """The pqscan mark at a given height, sharp on high-density screens."""
+    with open(os.path.join(theme.ASSETS, "pqscan-mark.svg"), "rb") as fh:
         renderer = QSvgRenderer(QByteArray(fh.read()))
     ratio = QApplication.primaryScreen().devicePixelRatio() if QApplication.primaryScreen() else 1.0
     size = renderer.defaultSize()
@@ -53,7 +53,7 @@ class MainWindow(QMainWindow):
         self.setWindowIcon(QIcon(os.path.join(theme.ASSETS, "pqscan.ico")))
         self.resize(1440, 900)
         self.setAcceptDrops(True)
-        self.settings = settings if settings is not None else QSettings("Opsilux", "pqscan")
+        self.settings = settings if settings is not None else QSettings("pqscan", "pqscan")
         self.result = None
         self.job = None
         self.content = Content()  # bytes of files read back from the image, for hex and disassembly
@@ -130,7 +130,7 @@ class MainWindow(QMainWindow):
         left.setSpacing(0)
         mark = QLabel()
         mark.setPixmap(_mark(15))
-        mark.setAccessibleName("Opsilux")
+        mark.setAccessibleName("pqscan")
         left.addWidget(mark)
         left.addSpacing(7)
         name = QLabel("pqscan")
@@ -456,7 +456,7 @@ class MainWindow(QMainWindow):
 
     def _about(self):
         QMessageBox.about(self, "About pqscan",
-                          f"pqscan {CORE_VERSION} by Opsilux\n\n"
+                          f"pqscan {CORE_VERSION}\n\n"
                           "Finds the cryptography inside firmware without source code and flags what a quantum "
                           "computer breaks. Works offline: firmware never leaves this computer.\n\n"
                           "Fonts: Archivo and JetBrains Mono, SIL Open Font License 1.1.")
@@ -505,12 +505,12 @@ def main(argv=None):
         return core(argv[2:])
     if sys.platform == "win32":
         try:  # the taskbar shows pqscan's icon, not Python's
-            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("Opsilux.pqscan")
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("pqscan.desktop")
         except (AttributeError, OSError):
             pass
     app = QApplication(argv)
     app.setApplicationName("pqscan")
-    app.setOrganizationName("Opsilux")
+    app.setOrganizationName("pqscan")
     app.setApplicationVersion(CORE_VERSION)
     theme.apply(app)
     window = MainWindow()

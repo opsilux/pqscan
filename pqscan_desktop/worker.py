@@ -1,4 +1,4 @@
-"""A scan in its own process (DESIGN.md, section 3): the core's CLI writes progress as JSON lines on stderr
+"""A scan in its own process: the core's CLI writes progress as JSON lines on stderr
 and the results to a JSON file. An image that hangs or crashes the parser takes down only that process,
 the window never stutters, Stop simply ends the process, and the command shown is the command that ran."""
 

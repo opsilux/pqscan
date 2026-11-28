@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72" width="7.2" height="7.2">
+  <title>pqscan mark, 16-32 px</title>
+  <g fill="#FFFFFF">
+    <path fill-rule="evenodd" d="M4 4H68V68H4ZM14 14V58H58V14Z"/>
+    <path d="M0 31H50V41H0Z"/>
+  </g>
+</svg>

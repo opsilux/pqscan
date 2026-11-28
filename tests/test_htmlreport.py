@@ -1,7 +1,6 @@
 """The HTML report: verdict, risk grouping, a page that prints whole, and no way for a hostile file to inject markup."""
 
 import os
-import re
 import tempfile
 import unittest
 from unittest import mock
@@ -57,7 +56,7 @@ class TestHtmlReport(unittest.TestCase):
         page = htmlreport.to_html(self.data())
         self.assertIn('@font-face{font-family:"Archivo";src:url(data:font/woff2;base64,', page)
         self.assertIn("font-src data:", page)                # the CSP lets in the embedded font and nothing else
-        self.assertIn('<svg class="logo" role="img" aria-label="Opsilux"', page)
+        self.assertIn('<span class="wordmark">pqscan</span>', page)
         self.assertNotRegex(page, r"""(?:src|href)\s*=\s*["']?\s*(?:https?:|//)""")
         self.assertNotRegex(page, r"url\(\s*['\"]?\s*(?:https?:|//)")
 
@@ -66,7 +65,7 @@ class TestHtmlReport(unittest.TestCase):
             htmlreport._asset.cache_clear()
             self.addCleanup(htmlreport._asset.cache_clear)
             page = htmlreport.to_html(self.data())
-        self.assertIn('<span class="wordmark">Opsilux</span>', page)
+        self.assertIn('<span class="wordmark">pqscan</span>', page)
         self.assertNotIn("@font-face", page)
         self.assertIn("1 of 1 items use quantum-vulnerable cryptography", page)
 
@@ -90,7 +89,7 @@ class TestHtmlReport(unittest.TestCase):
         self.assertNotIn("<script", page)
         self.assertNotIn("<img", page)
         self.assertIn("&lt;script&gt;alert(1)&lt;/script&gt;", page)
-        self.assertEqual(len(re.findall("<svg", page)), 1)  # the logo, and nothing a file smuggled in
+        self.assertNotIn("<svg", page)  # nothing a file smuggled in
 
     def test_short_paths(self):
         self.assertEqual(htmlreport._short("squashfs@0x29d928/usr/sbin/dropbear"), "/usr/sbin/dropbear")

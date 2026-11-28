@@ -1,4 +1,4 @@
-"""Opsilux colours and type for the desktop app (DESIGN.md, section 2): the tokens, the fonts that ship
+"""Colours and type for the desktop app: the tokens, the fonts that ship
 with the app, and one style sheet built from them. Black is the closed firmware, white the light that
 shows it; colour only ever means risk, and there is no blue."""
 
@@ -59,7 +59,7 @@ def ui_font(px=13, weight=400, width=100):
 
 
 def heading_font(px=17):
-    """Headings as on opsilux.com: Archivo at width 112 and weight 600."""
+    """Headings: Archivo at width 112 and weight 600."""
     font = ui_font(px, 600, 112)
     font.setLetterSpacing(QFont.SpacingType.PercentageSpacing, 99)
     return font

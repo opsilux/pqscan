@@ -4,11 +4,17 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pqscan"
-version = "0.16.0"
+version = "0.17.0"
 description = "Find cryptography inside compiled binaries and firmware; flag what is quantum-vulnerable; emit a CycloneDX CBOM."
 readme = "README.md"
 requires-python = ">=3.9"
+license = {text = "Apache-2.0"}
+authors = [{name = "Opsilux"}]
+keywords = ["firmware", "cryptography", "post-quantum", "cbom", "cyclonedx", "reverse-engineering"]
 dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/opsilux/pqscan"
 
 [project.optional-dependencies]
 # the desktop app; the scanner itself needs nothing beyond Python

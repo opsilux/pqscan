@@ -1,8 +1,8 @@
 """A self-contained HTML report for people who do not read JSON: the verdict first, then what to replace and where.
 
-Built from report.to_json(). The page is set as an Opsilux document: the Archivo typeface and the logo travel
-inside it, black on white, with colour only where it marks risk. It reads the same on screen and on paper: every
-finding, hash and piece of evidence is printed, none of it hidden behind a click.
+Built from report.to_json(). The Archivo typeface travels inside the page, black on white, with colour only
+where it marks risk. It reads the same on screen and on paper: every finding, hash and piece of evidence is
+printed, none of it hidden behind a click.
 
 Every string that comes from a scanned file is escaped, and the page carries a Content-Security-Policy that allows
 no scripts and no external resources (only its own embedded font), so a hostile firmware image cannot turn the
@@ -35,7 +35,7 @@ _MONTHS = ("January", "February", "March", "April", "May", "June", "July", "Augu
            "November", "December")
 _ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")
 
-# Tokens follow opsilux.com: ink #0A0A0A on white paper, Archivo at 112% width for headings, a monospace for
+# Tokens: ink #0A0A0A on white paper, Archivo at 112% width for headings, a monospace for
 # paths and evidence. The risk colours are functional, never decoration, and each passes WCAG AA on white.
 _CSS = """
 :root{--ink:#0A0A0A;--paper:#FFFFFF;--text:#2A2A2A;--muted:#5A5A5A;--hair:#DCDCDC;
@@ -103,7 +103,7 @@ h2 .num{position:static;margin-right:12px}.facts{grid-template-columns:1fr}
 .meta{grid-template-columns:1fr}.meta div,.meta div+div{padding:8px 0;border-left:0}
 .meta div+div{border-top:1px solid var(--hair)}}
 @page{size:A4;margin:16mm 15mm 18mm;
-@bottom-left{content:"pqscan by Opsilux";font:7.5pt "Archivo",sans-serif;color:#5A5A5A}
+@bottom-left{content:"pqscan";font:7.5pt "Archivo",sans-serif;color:#5A5A5A}
 @bottom-right{content:counter(page) " / " counter(pages);font:7.5pt "Archivo",sans-serif;color:#5A5A5A}}
 @media print{
 html,body{background:#fff}body{padding:0;font-size:9.5pt}
@@ -138,12 +138,9 @@ def _font_face():
             + ') format("woff2");font-weight:100 900;font-stretch:62% 125%}')
 
 
-def _logo():
-    svg = _asset("opsilux-logo.svg")
-    if svg is None:
-        return '<span class="wordmark">Opsilux</span>'
-    svg = svg.decode("utf-8")
-    return svg[svg.index("<svg"):].replace("<svg ", '<svg class="logo" role="img" aria-label="Opsilux" ', 1).strip()
+def _masthead(tool):
+    return (f'<header class="masthead"><span class="wordmark">{_e(tool["name"])}</span>'
+            f'<span class="product"><span>{_e(tool["version"])}</span></span></header>')
 
 
 def _e(value):
@@ -555,15 +552,14 @@ def to_html(data):
         '<meta name="viewport" content="width=device-width,initial-scale=1">',
         f"<title>Cryptography report: {_e(names + more)}</title>",
         f"<style>{_font_face()}{_CSS}</style></head><body><div class=\"sheet\">",
-        f'<header class="masthead">{_logo()}<span class="product">{_e(tool["name"])}'
-        f'<span>{_e(tool["version"])}</span></span></header>',
+        _masthead(tool),
         '<main class="doc">',
         '<dl class="meta">' + "".join(f"<div><dt>{_e(k)}</dt><dd>{_e(v)}</dd></div>" for k, v in meta)
         + f'<div class="image"><dt>{_e(image[0])}</dt><dd>{_e(image[1])}</dd></div></dl>',
         f"<h1>{_e(sentence)}</h1>",
         _abstract(data, algos),
         *(_part(n, title, body) for n, (title, body) in enumerate(parts, 1)),
-        f'<p class="sign"><b>{_e(tool["name"])}</b> {_e(tool["version"])} by Opsilux · opsilux.com</p>',
+        f'<p class="sign"><b>{_e(tool["name"])}</b> {_e(tool["version"])} · github.com/opsilux/pqscan</p>',
         "</main></div></body></html>",
     ])
 
@@ -758,8 +754,7 @@ def diff_to_html(data):
         '<meta name="viewport" content="width=device-width,initial-scale=1">',
         f"<title>Comparison report: {_e(old)} → {_e(new)}</title>",
         f"<style>{_font_face()}{_CSS}{_DIFF_CSS}</style></head><body><div class=\"sheet\">",
-        f'<header class="masthead">{_logo()}<span class="product">{_e(tool["name"])}'
-        f'<span>{_e(tool["version"])}</span></span></header>',
+        _masthead(tool),
         '<main class="doc">',
         '<dl class="meta">' + "".join(f"<div><dt>{_e(k)}</dt><dd>{_e(v)}</dd></div>" for k, v in meta)
         + f'<div class="image"><dt>Before</dt><dd>{_e(old)}</dd></div>'
@@ -767,6 +762,6 @@ def diff_to_html(data):
         f"<h1>{_e(_diff_verdict(data))}</h1>",
         _diff_abstract(data),
         *(_part(n, title, body) for n, (title, body) in enumerate(parts, 1)),
-        f'<p class="sign"><b>{_e(tool["name"])}</b> {_e(tool["version"])} by Opsilux · opsilux.com</p>',
+        f'<p class="sign"><b>{_e(tool["name"])}</b> {_e(tool["version"])} · github.com/opsilux/pqscan</p>',
         "</main></div></body></html>",
     ])
