@@ -246,7 +246,7 @@ PQC_SAMPLE = os.path.join(os.path.dirname(__file__), "..", "samples", "pqc", "li
 GOST_SAMPLE = os.path.join(os.path.dirname(__file__), "..", "samples", "pqc", "libengine-gost-openssl_3.0.1-2_s390x.deb")
 
 
-@unittest.skipUnless(os.path.exists(GOST_SAMPLE), "GOST engine sample not downloaded (see README)")
+@unittest.skipUnless(os.path.exists(GOST_SAMPLE), "GOST engine sample not downloaded (see docs/tested-on.md)")
 class TestRealGost(unittest.TestCase):
     def test_gost_engine_big_endian(self):
         engine = next(r for r in scan_path(GOST_SAMPLE) if r.inner.endswith("/gost.so"))
@@ -255,7 +255,7 @@ class TestRealGost(unittest.TestCase):
         self.assertIn("GOST S-box pi", [e.label for e in engine.findings["Kuznyechik/Streebog (GOST)"].evidence])
 
 
-@unittest.skipUnless(os.path.exists(PQC_SAMPLE), "OpenSSL 3.5 sample not downloaded (see README)")
+@unittest.skipUnless(os.path.exists(PQC_SAMPLE), "OpenSSL 3.5 sample not downloaded (see docs/tested-on.md)")
 class TestRealPostQuantum(unittest.TestCase):
     def test_openssl_3_5_big_endian(self):
         # Debian 13's OpenSSL 3.5.7 for s390x: ML-KEM and ML-DSA recognised by their NTT tables, big-endian

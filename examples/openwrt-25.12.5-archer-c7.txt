@@ -1,4 +1,3 @@
-
 openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin  [firmware image, 7.1 MB]  sha256 30df338072afb306...
    firmware: OpenWrt 25.12.5 (r33051-f5dae5ece4), target ath79/generic, board tplink_archer-c7-v2
    unpacked 1,195 items (21.9 MB):
@@ -84,7 +83,7 @@ openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin  [firm
 
    (per-file evidence: --details)
 
---- scanned 1 input(s), 1,196 items after unpacking, in 18.1s
+--- scanned 1 input(s), 1,196 items after unpacking, in 6.5s
 --- 9 items use quantum-vulnerable crypto; 0 are signed with a quantum-vulnerable signature
 --- algorithms (items): MD5 x13, SHA-256 x7, SHA-512 x7, AES x5, SHA-1 x5, ECC (generic) x5, RSA x5, Salsa20/ChaCha20 x3, ECC P-256 x3, Ed25519 x3, DES/3DES x3, SHA-3/Keccak x3, ECDH x3, DH x3, Embedded public key x2, ECDSA x2, ECC P-384 x2, ECC P-521 x2, X.509 certificate x1, Blowfish x1, ECC secp256k1 x1, AES-128 x1, AES-256 x1, X25519 x1, NTRU Prime (sntrup761) x1
 --- keys and certificates (by size): RSA-4096 x58, ECC P-384 x35, RSA-2048 x24, ECC P-256 x4, Ed25519 x1, ECC P-521 x1

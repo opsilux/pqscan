@@ -321,7 +321,7 @@ class TestFolderScan(unittest.TestCase):
         self.assertRegex(text, r"libmbedcrypto\.so\.3\.6\.6\n +RSA +px5g")
 
 
-@unittest.skipUnless(os.path.exists(SAMPLE), "OpenWrt sample not downloaded (see README)")
+@unittest.skipUnless(os.path.exists(SAMPLE), "OpenWrt sample not downloaded (see docs/tested-on.md)")
 class TestRealFirmware(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

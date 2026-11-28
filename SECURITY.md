@@ -4,7 +4,7 @@ pqscan reads untrusted firmware, so a file that makes it crash, hang, use unboun
 
 ## Reporting a vulnerability in pqscan
 
-Please report it privately through GitHub: **Security → Report a vulnerability** on this repository. Include the pqscan version, the command, and a way to reproduce it (a small crafted file is ideal). You will get an answer within a week.
+Please report it privately through GitHub: **Security → Report a vulnerability** on this repository. Include the pqscan version, the command, and a way to reproduce it (a small crafted file is ideal).
 
 ## Findings in other vendors' firmware
 

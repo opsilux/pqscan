@@ -228,7 +228,7 @@ class TestFirmwareDetails(UnpackCase):
         self.assertIn("ECC P-256", results[0].findings)
 
 
-@unittest.skipUnless(os.path.exists(SAMPLE), "OpenWrt sample not downloaded (see README)")
+@unittest.skipUnless(os.path.exists(SAMPLE), "OpenWrt sample not downloaded (see docs/tested-on.md)")
 class TestReadMember(UnpackCase):
     """One file's bytes found again by the location a scan reported, as a front end needs for a hex view."""
 

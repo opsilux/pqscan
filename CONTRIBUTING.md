@@ -3,7 +3,7 @@
 Thanks for helping. The most useful things you can send:
 
 - **A firmware image that pqscan reads wrongly**: an algorithm it misses, one it reports that is not there, or a format it cannot unpack. Open an issue with a link to the public image (not the file itself), its SHA-256, the command you ran and what you expected.
-- **Bug reports**: the pqscan version (`pqscan --version` or the first line of a report), your OS and Python version, the command and the output.
+- **Bug reports**: the pqscan version (`pqscan --version`), your OS and Python version, the command and the output.
 - **Pull requests** for detections, formats, or the desktop app.
 
 ## Setting up

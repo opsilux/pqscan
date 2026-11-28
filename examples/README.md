@@ -1,6 +1,6 @@
 # Example output
 
-Real results from two public OpenWrt images for the TP-Link Archer C7 v2, made with pqscan 0.17.0. The images come from [downloads.openwrt.org](https://downloads.openwrt.org/releases/); the commands to fetch them are in [docs/tested-on.md](../docs/tested-on.md#firmware-samples).
+Real results from two public OpenWrt images for the TP-Link Archer C7 v2, made with pqscan 0.17.1. The images come from [downloads.openwrt.org](https://downloads.openwrt.org/releases/); the commands to fetch them are in [docs/tested-on.md](../docs/tested-on.md#firmware-samples).
 
 **One image: OpenWrt 25.12.5**
 

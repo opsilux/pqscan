@@ -345,7 +345,7 @@ class TestAssemblersAgainstCapstone(unittest.TestCase):
                    [({"movw"}, "#0x7865"), ({"movt"}, "#0x6170")])
 
 
-@unittest.skipUnless(os.path.exists(SAMPLE_NEW), "OpenWrt 25.12 sample not downloaded (see README)")
+@unittest.skipUnless(os.path.exists(SAMPLE_NEW), "OpenWrt 25.12 sample not downloaded (see docs/tested-on.md)")
 class TestRealFirmware(unittest.TestCase):
     def test_big_endian_mips(self):
         results = scan_path(SAMPLE_NEW)

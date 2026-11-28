@@ -1,16 +1,16 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.6",
-  "serialNumber": "urn:uuid:3406b4b5-27a3-48d5-9578-35840c3fa6df",
+  "serialNumber": "urn:uuid:a2bf4781-3c99-47dd-93e4-6fc3faa1b6ae",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-11-28T15:10:40+00:00",
+    "timestamp": "2026-11-28T15:49:57+00:00",
     "tools": {
       "components": [
         {
           "type": "application",
           "name": "pqscan",
-          "version": "0.17.0"
+          "version": "0.17.1"
         }
       ]
     }

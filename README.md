@@ -112,7 +112,7 @@ Firmware is unpacked in memory, recursively, and nothing is written to disk: Squ
 
 ## Compared with YARA crypto rules
 
-On 9 OpenWrt images for 6 CPUs, files in which each algorithm was found:
+On 9 OpenWrt images for 6 CPUs (measured with pqscan 0.5.0), files in which each algorithm was found:
 
 | Algorithm | pqscan | findcrypt3 | EMBA rules |
 |---|---|---|---|
@@ -121,7 +121,7 @@ On 9 OpenWrt images for 6 CPUs, files in which each algorithm was found:
 | DES / 3DES | **27** | 10 | 10 |
 | AES | **27** | 11 | 11 |
 
-Of the 57 findings pqscan made from machine instructions, the YARA rules saw one. Method, all algorithms and the reasons: [docs/comparison.md](docs/comparison.md).
+Of the 51 findings pqscan made only from machine instructions, the YARA rules saw none. Method, all algorithms and the reasons: [docs/comparison.md](docs/comparison.md).
 
 ## Documentation
 

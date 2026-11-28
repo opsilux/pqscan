@@ -252,7 +252,7 @@ SAMPLE = os.path.join(os.path.dirname(__file__), "..", "samples",
                       "openwrt-25.12.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin")
 
 
-@unittest.skipUnless(os.path.exists(SAMPLE), "OpenWrt sample not downloaded (see README)")
+@unittest.skipUnless(os.path.exists(SAMPLE), "OpenWrt sample not downloaded (see docs/tested-on.md)")
 class TestRealCertificates(unittest.TestCase):
     def test_openwrt_root_certificates(self):
         # 121 root certificates: 82 RSA and 39 EC, as the OIDs count them; sizes checked against `cryptography`

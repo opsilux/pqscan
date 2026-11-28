@@ -6,8 +6,8 @@ pqscan does one job: an inventory of the cryptography in a binary, with the evid
 |---|---|---|
 | **pqscan** | crypto inventory for firmware and programs | constants (also when machine instructions build them), NTT tables of ML-KEM and ML-DSA, OIDs, protocol and API names, keys with their sizes, library versions; CycloneDX CBOM; comparison between releases |
 | [findcrypt-yara](https://github.com/polymorf/findcrypt-yara) | YARA rules behind the findcrypt plugins for IDA and Ghidra | constants stored as bytes |
-| [EMBA](https://github.com/e-m-b-a/emba) | full firmware analyser: emulation, CVEs, SBOM and much more | uses YARA crypto rules ([`crypto_signatures.yar`](https://github.com/ahhh/YARA)) |
-| [binwalk](https://github.com/ReFirmLabs/binwalk) | finds and extracts files embedded in firmware | not its job: it unpacks, it does not inventory algorithms |
+| [EMBA](https://github.com/e-m-b-a/emba) | full firmware analyser: emulation, CVEs, SBOM and much more | among its checks, YARA crypto rules ([`crypto_signatures.yar`](https://github.com/ahhh/YARA)) |
+| [binwalk](https://github.com/ReFirmLabs/binwalk) | finds and extracts files embedded in firmware | not compared here: pqscan has its own unpacker and does not use binwalk |
 
 EMBA and binwalk do far more than pqscan in their own fields. The comparison below is only about finding cryptography.
 
@@ -30,7 +30,7 @@ Files in which each algorithm was found:
 
 Why the numbers differ:
 
-- **Constants built by instructions.** On MIPS, PowerPC, ARM and RISC-V a program often builds a 32-bit constant in a register from two instructions (`lui` + `ori` on MIPS), so the value never appears as bytes. Of the 57 findings pqscan made this way, the YARA rules saw one.
+- **Constants built by instructions.** On MIPS, PowerPC, ARM and RISC-V a program often builds a 32-bit constant in a register from two instructions (`lui` + `ori` on MIPS), so the value never appears as bytes. Of the 51 findings pqscan made only this way, the YARA rules saw none.
 - **Attribution.** MD5, SHA-1 and RIPEMD-160 share their start values, and SHA-512's start values begin with SHA-256's. Rules that match only those values report SHA-1 in files that have only MD5, and SHA-256 in files that have SHA-512 or BLAKE2s. pqscan tells them apart by their round constants.
 - **DES layouts.** pqscan derives the three table layouts found in real code (standard, D3DES, SSLeay) from the standard, in both byte orders, so it finds DES in musl, pppd and on big-endian routers.
 - **Post-quantum.** Neither rule set has rules for ML-KEM, ML-DSA or NTRU Prime.

@@ -234,7 +234,7 @@ def _abstract(data, algos):
     weak = sorted(n for n, a in algos.items() if a["risk"] == sig.CLASSICALLY_WEAK and not a["signing"])
     post_quantum = sorted(n for n in algos if n in diff.POST_QUANTUM)
     text = (f"pqscan read {s['items']:,} {_plural(s['items'], 'item')} in {s['inputs']} "
-            f"{_plural(s['inputs'], 'input')}. {with_crypto:,} of them contain cryptography")
+            f"{_plural(s['inputs'], 'input')}. {with_crypto:,} of them contain or use cryptography")
     text += (f", and {vulnerable:,} use cryptography that a quantum computer would break." if vulnerable else
              ", and none uses cryptography that a quantum computer would break.")
     if weak:

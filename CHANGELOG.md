@@ -1,10 +1,16 @@
 # Changelog
 
+## 0.17.1 (2026-11-28)
+
+- `pdf.command()` builds the page URI from an absolute path, so a relative path also works on Python 3.9 for Windows (the CLI always passed an absolute one).
+- The HTML report says "contain or use cryptography": its count includes programs that only import it from a library.
+- Documentation split into `docs/`, example output in `examples/`, a comparison with YARA crypto rules.
+- Tests run on GitHub Actions (Linux and Windows); tests that need downloaded samples are skipped without them.
+
 ## 0.17.0 (2026-11-28)
 
 First public release, under the Apache License 2.0.
 
-- Documentation split into `docs/`, example output in `examples/`, a comparison with YARA crypto rules.
 - The desktop app and the HTML report carry the pqscan mark.
 
 ## 0.16.0 (2026-11-10)
