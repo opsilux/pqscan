@@ -4,6 +4,8 @@
 
 <h1 align="center">pqscan</h1>
 
+<p align="center"><sub>by <a href="https://opsilux.com">Opsilux</a></sub></p>
+
 <p align="center">
   <b>Find the cryptography inside firmware, without source code.</b><br>
   Flags what a quantum computer breaks, shows the evidence in the machine code, writes a CycloneDX CBOM.

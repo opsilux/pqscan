@@ -15,6 +15,7 @@ dependencies = []
 
 [project.urls]
 Homepage = "https://github.com/opsilux/pqscan"
+Opsilux = "https://opsilux.com"
 
 [project.optional-dependencies]
 # the desktop app; the scanner itself needs nothing beyond Python

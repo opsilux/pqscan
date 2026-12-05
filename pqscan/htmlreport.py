@@ -559,7 +559,7 @@ def to_html(data):
         f"<h1>{_e(sentence)}</h1>",
         _abstract(data, algos),
         *(_part(n, title, body) for n, (title, body) in enumerate(parts, 1)),
-        f'<p class="sign"><b>{_e(tool["name"])}</b> {_e(tool["version"])} · github.com/opsilux/pqscan</p>',
+        f'<p class="sign"><b>{_e(tool["name"])}</b> {_e(tool["version"])} · Opsilux · github.com/opsilux/pqscan</p>',
         "</main></div></body></html>",
     ])
 
@@ -762,6 +762,6 @@ def diff_to_html(data):
         f"<h1>{_e(_diff_verdict(data))}</h1>",
         _diff_abstract(data),
         *(_part(n, title, body) for n, (title, body) in enumerate(parts, 1)),
-        f'<p class="sign"><b>{_e(tool["name"])}</b> {_e(tool["version"])} · github.com/opsilux/pqscan</p>',
+        f'<p class="sign"><b>{_e(tool["name"])}</b> {_e(tool["version"])} · Opsilux · github.com/opsilux/pqscan</p>',
         "</main></div></body></html>",
     ])
