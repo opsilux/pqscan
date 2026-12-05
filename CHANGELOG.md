@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- The repository moved to [github.com/opsilux/pqscan](https://github.com/opsilux/pqscan); the old address redirects here.
+- The HTML report is signed "Opsilux".
+
 ## 0.17.1 (2026-11-28)
 
 - `pdf.command()` builds the page URI from an absolute path, so a relative path also works on Python 3.9 for Windows (the CLI always passed an absolute one).
