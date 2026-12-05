@@ -1,9 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.17.2 (2026-12-05)
 
+- A new pqscan mark: two offset bars, the two halves of a constant that two machine instructions build. It is the desktop app's icon and header, and the logo in the README.
 - The repository moved to [github.com/opsilux/pqscan](https://github.com/opsilux/pqscan); the old address redirects here.
 - The HTML report is signed "Opsilux".
+- New screenshots and demo of the desktop app.
 
 ## 0.17.1 (2026-11-28)
 

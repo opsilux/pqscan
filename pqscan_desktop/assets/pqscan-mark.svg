@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72" width="7.2" height="7.2">
-  <title>pqscan mark, 16-32 px</title>
+  <title>pqscan mark: the two halves of a constant that two instructions build</title>
   <g fill="#FFFFFF">
-    <path fill-rule="evenodd" d="M4 4H68V68H4ZM14 14V58H58V14Z"/>
-    <path d="M0 31H50V41H0Z"/>
+    <path d="M4 18H52V34H4Z"/>
+    <path d="M20 38H68V54H20Z"/>
   </g>
 </svg>
