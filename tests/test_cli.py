@@ -106,6 +106,45 @@ class TestCli(unittest.TestCase):
         self.assertEqual(self.run_cli(self.crypto_file())[0], 0)
         self.assertEqual(self.run_cli(self.crypto_file(), "--fail-on-vulnerable")[0], 2)
 
+    HOSTILE = "lib\x1b]0;title\x07\x1b[2K\r\n!! FAKE LINE\x9b.so"  # sets the title, erases, adds a line
+
+    def tar_with(self, name):
+        import tarfile
+        fd, path = tempfile.mkstemp(suffix=".tar")
+        with os.fdopen(fd, "wb") as fh, tarfile.open(fileobj=fh, mode="w") as tf:
+            data = crypto_payload()
+            info = tarfile.TarInfo(name)
+            info.size = len(data)
+            tf.addfile(info, io.BytesIO(data))
+        self.addCleanup(os.remove, path)
+        return path
+
+    def assert_printable(self, out):
+        self.assertFalse(set(out) & (set(map(chr, range(32))) - {"\n"} | set(map(chr, range(0x7f, 0xa0)))),
+                         repr(out))
+        self.assertFalse([line for line in out.splitlines() if line.startswith("!! FAKE")])
+        self.assertIn("lib\\x1b]0;title\\x07\\x1b[2K\\x0d\\x0a!! FAKE LINE\\x9b.so", out)
+
+    def test_names_from_the_image_cannot_steer_the_terminal(self):
+        path = self.tar_with(self.HOSTILE)
+        for extra in ((), ("--details",)):
+            code, out, _ = self.run_cli(path, *extra)
+            self.assertEqual(code, 0)
+            self.assert_printable(out)
+
+    def test_names_in_a_comparison_cannot_steer_the_terminal(self):
+        import json
+        old, new = self.tar_with("lib/plain.so"), self.tar_with(self.HOSTILE)
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            self.assertEqual(main(["diff", old, new]), 0)
+        self.assert_printable(out.getvalue())
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            main(["diff", old, new, "--json", "-"])
+        paths = [f["new"]["path"] for f in json.loads(out.getvalue())["files"] if f["new"]]
+        self.assertIn("/" + self.HOSTILE, paths)  # the JSON keeps the name exactly
+
 
 if __name__ == "__main__":
     unittest.main()
