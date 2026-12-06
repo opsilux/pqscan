@@ -10,7 +10,7 @@ from PySide6.QtWidgets import (QHBoxLayout, QLabel, QStyle, QStyledItemDelegate,
 
 from .. import icons, theme
 from . import NODE_ROLE
-from .common import ElidedLabel
+from .common import ElidedLabel, plain_tip
 
 _OFFSET = re.compile(r"\s*@0x[0-9a-f]+")  # the offset is in the name already
 
@@ -80,7 +80,7 @@ class TreeModel(QAbstractItemModel):
         if role == Qt.ItemDataRole.DisplayRole:
             return node.name
         if role == Qt.ItemDataRole.ToolTipRole:
-            return "\n".join(part for part in (node.path, node.detail) if part)
+            return plain_tip("\n".join(part for part in (node.path, node.detail) if part))
         if role == NODE_ROLE:
             return node
         return None
@@ -220,7 +220,7 @@ class Explorer(QWidget):
         self.result = result
         self.model.set_result(result)
         self.heading.setText(result.title)
-        self.heading.setToolTip(result.image)
+        self.heading.setToolTip(plain_tip(result.image))
         self._note()
         for row in range(self.model.rowCount()):
             self.tree.expand(self.model.index(row, 0))

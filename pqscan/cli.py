@@ -22,6 +22,31 @@ RISK_HEADERS = {
     sig.INFO: "i  INFO",
 }
 _FS_PREFIX = re.compile(r"^(?:squashfs|zip|tar|cpio)@0x[0-9a-f]+(?=/)")
+# Characters a terminal acts on: C0 controls (line breaks and tabs included), DEL and C1 controls. The names of files
+# and volumes inside an image can hold any of them; printed as they are, they would move the cursor, rewrite or hide
+# lines already printed, or set the window title.
+_CONTROL = re.compile("[\x00-\x1f\x7f-\x9f]")
+
+
+def printable(text):
+    """`text` with every control character written as an escape: ESC [ 2 K becomes '\\x1b[2K'."""
+    return _CONTROL.sub(lambda m: f"\\x{ord(m.group()):02x}", text)
+
+
+class Console:
+    """The stream the reports print to, with printable() applied to everything they write except their own line
+    breaks: those that begin a message (the report's blank lines) and the one print() ends each line with. No line
+    begins with a name taken from an image, so a name can neither start a line of its own nor steer the terminal."""
+
+    def __init__(self, stream):
+        self.stream = stream
+
+    def write(self, text):
+        body = text.lstrip("\n")
+        return self.stream.write(text[:len(text) - len(body)] + printable(body))
+
+    def flush(self):
+        self.stream.flush()
 
 
 def _short(result):
@@ -90,7 +115,8 @@ def _evidence_summary(finding, limit=3):
 def print_file(r, min_confidence, out, title=None, indent=""):
     """Per-file view: every algorithm with its strongest evidence."""
     if r.error:
-        print(f"\n{indent}{title or r.path}\n{indent}  error: {r.error}", file=out)
+        print(f"\n{indent}{title or r.path}", file=out)
+        print(f"{indent}  error: {r.error}", file=out)
         return
     findings = r.filtered(min_confidence, signing=False)
     signing = r.filtered(min_confidence, signing=True)
@@ -449,7 +475,7 @@ def diff_main(argv):
     parser.add_argument("--fail-on-new-vulnerable", action="store_true",
                         help="exit with code 2 if NEW uses a quantum-vulnerable algorithm that OLD did not (for CI)")
     args = parser.parse_args(argv)
-    out = sys.stdout
+    out = Console(sys.stdout)
 
     if _report_missing([args.old, args.new]):
         return 1
@@ -463,7 +489,7 @@ def diff_main(argv):
             try:
                 sides.append(diff.side_from_json(saved[path], args.min_confidence))
             except ValueError as exc:
-                print(f"pqscan diff: {path}: {exc}", file=sys.stderr)
+                print(f"pqscan diff: {path}: {printable(str(exc))}", file=sys.stderr)
                 return 1
             continue
         scans = list(_scan_all([path], args))
@@ -476,8 +502,8 @@ def diff_main(argv):
 
     status = sys.stderr if args.json == "-" else out  # the JSON alone on stdout stays parseable
     if args.json == "-":
-        json.dump(data, out, indent=2)
-        print(file=out)
+        json.dump(data, sys.stdout, indent=2)  # JSON escapes control characters itself
+        print()
     else:
         print_diff(d, out)
         if args.json:
@@ -532,7 +558,7 @@ def main(argv=None):
                              "Cryptographic Mechanisms v2.0 (EUCC certification, the CRA's state of the art)")
     parser.add_argument("--version", action="version", version=f"pqscan {__version__}")
     args = parser.parse_args(argv)
-    out = io.StringIO() if args.json == "-" else sys.stdout  # '-': the JSON is the only output
+    out = io.StringIO() if args.json == "-" else Console(sys.stdout)  # '-': the JSON is the only output
 
     missing = _report_missing(args.paths)
     if len(missing) == len(args.paths):
