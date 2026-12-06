@@ -108,10 +108,10 @@ class TestCli(unittest.TestCase):
 
     HOSTILE = "lib\x1b]0;title\x07\x1b[2K\r\n!! FAKE LINE\x9b.so"  # sets the title, erases, adds a line
 
-    def tar_with(self, name):
+    def tar_with(self, name, **options):
         import tarfile
         fd, path = tempfile.mkstemp(suffix=".tar")
-        with os.fdopen(fd, "wb") as fh, tarfile.open(fileobj=fh, mode="w") as tf:
+        with os.fdopen(fd, "wb") as fh, tarfile.open(fileobj=fh, mode="w", **options) as tf:
             data = crypto_payload()
             info = tarfile.TarInfo(name)
             info.size = len(data)
@@ -144,6 +144,22 @@ class TestCli(unittest.TestCase):
             main(["diff", old, new, "--json", "-"])
         paths = [f["new"]["path"] for f in json.loads(out.getvalue())["files"] if f["new"]]
         self.assertIn("/" + self.HOSTILE, paths)  # the JSON keeps the name exactly
+
+    def test_names_that_are_not_utf8_can_be_printed_and_written(self):
+        import tarfile
+        path = self.tar_with("lib\x9b2Jraw.so", format=tarfile.GNU_FORMAT, encoding="latin-1")  # the raw byte 0x9b
+        for extra in ((), ("--details",)):
+            out = io.TextIOWrapper(io.BytesIO(), encoding="utf-8")  # strict, like stdout with PYTHONIOENCODING=utf-8
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+                code = main([path, *extra])
+            out.flush()
+            self.assertEqual(code, 0)
+            self.assertIn("lib\ufffd2Jraw.so", out.buffer.getvalue().decode("utf-8"))
+        with tempfile.TemporaryDirectory() as folder:
+            html = os.path.join(folder, "report.html")
+            self.assertEqual(self.run_cli(path, "--html", html)[0], 0)
+            with open(html, encoding="utf-8") as fh:
+                self.assertIn("lib\ufffd2Jraw.so", fh.read())
 
 
 if __name__ == "__main__":
