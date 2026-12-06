@@ -18,7 +18,7 @@ from pqscan import __version__ as CORE_VERSION
 from . import icons, theme
 from .content import Content
 from .scan import ERROR, INFO, WARNING, ScanResult
-from .views.common import ElidedLabel
+from .views.common import ElidedLabel, plain_tip
 from .views.explorer import Explorer
 from .views.problems import ProblemsView
 from .views.scanview import ScanView
@@ -143,6 +143,7 @@ class MainWindow(QMainWindow):
         left.addWidget(self.menu_bar)
         left.addStretch()
         self.command_box = QLabel("pqscan")
+        self.command_box.setTextFormat(Qt.TextFormat.PlainText)
         self.command_box.setObjectName("commandBox")
         self.command_box.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.command_box.setFixedHeight(22)
@@ -259,7 +260,7 @@ class MainWindow(QMainWindow):
         metrics = QFontMetrics(self.command_box.font())
         self.command_box.setText(metrics.elidedText(text, Qt.TextElideMode.ElideMiddle,
                                                     self.command_box.maximumWidth() - 24))
-        self.command_box.setToolTip(text)
+        self.command_box.setToolTip(plain_tip(text))
 
     def showEvent(self, event):
         super().showEvent(event)
@@ -480,8 +481,8 @@ class MainWindow(QMainWindow):
         self.recent_menu.clear()
         entries = self._recent()
         for entry in entries:
-            act = QAction(entry.get("title") or entry["path"], self)
-            act.setToolTip(entry["path"])
+            act = QAction((entry.get("title") or entry["path"]).replace("&", "&&"), self)  # "&" marks a shortcut
+            act.setToolTip(plain_tip(entry["path"]))
             act.triggered.connect(lambda _=False, p=entry["path"]: self.open_image(p))
             self.recent_menu.addAction(act)
         self.recent_menu.setEnabled(bool(entries))
