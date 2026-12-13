@@ -88,6 +88,7 @@ class ScanView(QWidget):
         outer.addSpacing(12)
         outer.addWidget(muted("Command", 11))
         cmd = QLabel(command)
+        cmd.setTextFormat(Qt.TextFormat.PlainText)
         cmd.setFont(theme.mono_font(12))
         cmd.setWordWrap(True)
         cmd.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)

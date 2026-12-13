@@ -9,7 +9,7 @@ from pqscan import signatures as sig
 
 from .. import scan, theme
 from . import SEGMENTS_ROLE
-from .common import ElidedLabel, SegmentDelegate, gap, icon, muted, size_text, text
+from .common import ElidedLabel, SegmentDelegate, gap, icon, muted, plain_tip, size_text, text
 from .evidence import EvidencePane
 
 RESISTANT, OTHER = "resistant", "other"
@@ -182,9 +182,9 @@ class FileSummary(QWidget):
                 cells[0].setData(len(self.findings), FINDING_ROLE)
                 self.findings.append(finding)
                 cells[1].setFont(mono)
-                cells[1].setToolTip(evidence_text(finding))
+                cells[1].setToolTip(plain_tip(evidence_text(finding)))
                 cells[2].setForeground(QColor(theme.MUTED))
-                cells[2].setToolTip(finding.get("recommendation") or "")
+                cells[2].setToolTip(plain_tip(finding.get("recommendation")))
                 cells[3].setFont(mono)
                 cells[3].setForeground(QColor(theme.BRIGHT))
                 cells[3].setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)

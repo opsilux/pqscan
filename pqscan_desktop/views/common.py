@@ -1,11 +1,22 @@
 """Pieces shared by the views: rows painted from coloured segments, and small labels."""
 
+import html
+
 from PySide6.QtCore import QEvent, QRectF, QSize, Qt
 from PySide6.QtGui import QColor, QFontMetricsF, QIcon
 from PySide6.QtWidgets import QLabel, QSizePolicy, QStyle, QStyledItemDelegate, QStyleOptionViewItem
 
 from .. import icons, theme
 from . import SEGMENTS_ROLE
+
+
+def plain_tip(value):
+    """A tooltip that shows `value` exactly as it is. Qt reads a tooltip as HTML when it looks like HTML, and the
+    names a scan shows come from the image: text that could pass for HTML is escaped and given to Qt as HTML."""
+    value = value or ""
+    if "<" not in value and "&" not in value:
+        return value  # Qt never takes this for HTML: it shows as it always did
+    return "<p>" + html.escape(value, quote=False).replace("\n", "<br>") + "</p>"
 
 
 def icon(name, colour):
@@ -86,12 +97,13 @@ class ElidedLabel(QLabel):
         super().__init__(parent)
         self._full = ""
         self._mode = mode
+        self.setTextFormat(Qt.TextFormat.PlainText)  # paths and names come from the image
         self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         self.setText(value)
 
     def setText(self, value):
         self._full = value or ""
-        self.setToolTip(self._full)
+        self.setToolTip(plain_tip(self._full))
         self._elide()
 
     def text(self):
@@ -118,6 +130,7 @@ class ElidedLabel(QLabel):
 
 def muted(value="", px=12, mono=False, elide=False):
     label = ElidedLabel(value) if elide else QLabel(value)
+    label.setTextFormat(Qt.TextFormat.PlainText)
     label.setFont(theme.mono_font(px) if mono else theme.ui_font(px))
     label.setStyleSheet(f"color: {theme.MUTED};")
     return label

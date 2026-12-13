@@ -22,6 +22,54 @@ RISK_HEADERS = {
     sig.INFO: "i  INFO",
 }
 _FS_PREFIX = re.compile(r"^(?:squashfs|zip|tar|cpio)@0x[0-9a-f]+(?=/)")
+# Characters a terminal acts on: C0 controls (line breaks and tabs included), DEL and C1 controls. The names of files
+# and volumes inside an image can hold any of them; printed as they are, they would move the cursor, rewrite or hide
+# lines already printed, or set the window title. Lone surrogates are escaped too: no stream can encode them, and one
+# that writes them with surrogateescape would send the raw byte (a C1 control such as CSI 0x9b) to the terminal.
+_CONTROL = re.compile("[\x00-\x1f\x7f-\x9f\ud800-\udfff]")
+
+
+def _escape(match):
+    code = ord(match.group())
+    if 0xdc80 <= code <= 0xdcff:  # a byte that surrogateescape kept from a name that is not UTF-8
+        return f"\\x{code - 0xdc00:02x}"
+    return f"\\x{code:02x}" if code < 0x100 else f"\\u{code:04x}"
+
+
+def printable(text):
+    """`text` with every control character written as an escape: ESC [ 2 K becomes '\\x1b[2K'."""
+    return _CONTROL.sub(_escape, text)
+
+
+class Console:
+    """The stream the reports print to, with printable() applied to everything they write except their own line
+    breaks: those that begin a message (the report's blank lines) and the one print() ends each line with. No line
+    begins with a name taken from an image, so a name can neither start a line of its own nor steer the terminal.
+
+    A character the stream cannot encode is written as an escape such as '\\u5e93'. On Windows a redirected stdout
+    (`pqscan fw.bin > report.txt`) writes the ANSI code page, cp1251 or cp1252, and any name outside it would
+    otherwise stop the report with UnicodeEncodeError."""
+
+    def __init__(self, stream):
+        self.stream = stream
+
+    def write(self, text):
+        body = text.lstrip("\n")
+        text = text[:len(text) - len(body)] + printable(body)
+        encoding = getattr(self.stream, "encoding", None) or "utf-8"
+        try:
+            text = text.encode(encoding, "backslashreplace").decode(encoding)
+        except LookupError:  # an encoding Python does not know: write the text as it is
+            pass
+        return self.stream.write(text)
+
+    def flush(self):
+        self.stream.flush()
+
+
+def warn(message):
+    """Print an error message to stderr, escaped and encodable like the reports: it can hold a name from an image."""
+    print(message, file=Console(sys.stderr))
 
 
 def _short(result):
@@ -90,7 +138,8 @@ def _evidence_summary(finding, limit=3):
 def print_file(r, min_confidence, out, title=None, indent=""):
     """Per-file view: every algorithm with its strongest evidence."""
     if r.error:
-        print(f"\n{indent}{title or r.path}\n{indent}  error: {r.error}", file=out)
+        print(f"\n{indent}{title or r.path}", file=out)
+        print(f"{indent}  error: {r.error}", file=out)
         return
     findings = r.filtered(min_confidence, signing=False)
     signing = r.filtered(min_confidence, signing=True)
@@ -425,9 +474,9 @@ def _saved_scan(path):
 def _report_missing(paths):
     missing = [p for p in paths if not os.path.exists(p)]
     for p in missing:
-        print(f"pqscan: not found: {p}", file=sys.stderr)
+        warn(f"pqscan: not found: {p}")
     if missing:
-        print(f"pqscan: relative paths are resolved from the current folder: {os.getcwd()}", file=sys.stderr)
+        warn(f"pqscan: relative paths are resolved from the current folder: {os.getcwd()}")
     return missing
 
 
@@ -449,13 +498,13 @@ def diff_main(argv):
     parser.add_argument("--fail-on-new-vulnerable", action="store_true",
                         help="exit with code 2 if NEW uses a quantum-vulnerable algorithm that OLD did not (for CI)")
     args = parser.parse_args(argv)
-    out = sys.stdout
+    out = Console(sys.stdout)
 
     if _report_missing([args.old, args.new]):
         return 1
     saved = {path: _saved_scan(path) for path in (args.old, args.new)}
     if not any(saved.values()) and os.path.isdir(args.old) != os.path.isdir(args.new):
-        print("pqscan diff: OLD and NEW must both be files or both be folders", file=sys.stderr)
+        warn("pqscan diff: OLD and NEW must both be files or both be folders")
         return 1
     sides = []
     for path in (args.old, args.new):
@@ -463,12 +512,12 @@ def diff_main(argv):
             try:
                 sides.append(diff.side_from_json(saved[path], args.min_confidence))
             except ValueError as exc:
-                print(f"pqscan diff: {path}: {exc}", file=sys.stderr)
+                warn(f"pqscan diff: {path}: {exc}")
                 return 1
             continue
         scans = list(_scan_all([path], args))
         if not scans:
-            print(f"pqscan diff: no files to scan in {path}", file=sys.stderr)
+            warn(f"pqscan diff: no files to scan in {path}")
             return 1
         sides.append(diff.build_side(path, scans, args.min_confidence))
     d = diff.compare(*sides)
@@ -476,8 +525,8 @@ def diff_main(argv):
 
     status = sys.stderr if args.json == "-" else out  # the JSON alone on stdout stays parseable
     if args.json == "-":
-        json.dump(data, out, indent=2)
-        print(file=out)
+        json.dump(data, sys.stdout, indent=2)  # JSON escapes control characters itself
+        print()
     else:
         print_diff(d, out)
         if args.json:
@@ -495,7 +544,7 @@ def diff_main(argv):
             browser = pdf.write_pdf(page, args.pdf)
             print(f"--- PDF report written to {args.pdf} (printed by {os.path.basename(browser)})", file=status)
         except pdf.PdfError as exc:
-            print(f"pqscan diff: PDF not written: {exc}", file=sys.stderr)
+            warn(f"pqscan diff: PDF not written: {exc}")
             pdf_failed = True
     if args.fail_on_new_vulnerable and d.readiness.vulnerable_added:
         return 2
@@ -532,7 +581,7 @@ def main(argv=None):
                              "Cryptographic Mechanisms v2.0 (EUCC certification, the CRA's state of the art)")
     parser.add_argument("--version", action="version", version=f"pqscan {__version__}")
     args = parser.parse_args(argv)
-    out = io.StringIO() if args.json == "-" else sys.stdout  # '-': the JSON is the only output
+    out = io.StringIO() if args.json == "-" else Console(sys.stdout)  # '-': the JSON is the only output
 
     missing = _report_missing(args.paths)
     if len(missing) == len(args.paths):
@@ -547,7 +596,7 @@ def main(argv=None):
         else:
             print_container(results, args.min_confidence, args.details, out)
     if not scans:
-        print("pqscan: no files to scan in the given folder(s)", file=sys.stderr)
+        warn("pqscan: no files to scan in the given folder(s)")
         return 1
 
     everything = [r for results in scans for r in results]
@@ -592,7 +641,7 @@ def main(argv=None):
             browser = pdf.write_pdf(page, args.pdf)
             print(f"--- PDF report written to {args.pdf} (printed by {os.path.basename(browser)})", file=out)
         except pdf.PdfError as exc:
-            print(f"pqscan: PDF not written: {exc}", file=sys.stderr)
+            warn(f"pqscan: PDF not written: {exc}")
             pdf_failed = True
     if args.json:
         if args.json == "-":

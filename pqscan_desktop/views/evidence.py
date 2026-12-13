@@ -7,7 +7,7 @@ from PySide6.QtWidgets import (QHBoxLayout, QLabel, QPushButton, QStackedWidget,
 
 from .. import disasm, theme
 from ..content import ContentError, built_by_instructions, highlights
-from .common import ElidedLabel, muted
+from .common import ElidedLabel, muted, plain_tip
 from .disasmview import DisassemblyView
 from .hexview import HexView
 
@@ -172,7 +172,7 @@ class EvidencePane(QWidget):
             chip.setObjectName("chip")
             chip.setCheckable(True)
             chip.setChecked(offset == current)
-            chip.setToolTip(label)
+            chip.setToolTip(plain_tip(label))
             chip.setFont(theme.mono_font(11))
             chip.clicked.connect(lambda _=False, o=offset: self.jump(o))
             self.chips.insertWidget(k, chip)

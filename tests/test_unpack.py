@@ -6,10 +6,12 @@ import hashlib
 import io
 import lzma
 import os
+import struct
 import tarfile
 import tempfile
 import unittest
 import zipfile
+import zlib
 
 from pqscan import constants as c
 from pqscan.scanner import scan_path
@@ -123,6 +125,22 @@ class TestFormats(UnpackCase):
         self.assertCrypto(self.member(results, "/lib/libcrypto.so"))
         self.assertCrypto(self.member(results, "/bin/tool"))
         self.assertCrypto(self.member(results, "/lib/libssl.so"))
+
+    def test_zip_names_that_are_not_utf8(self):
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+            zf.writestr("lib/\u00e9\u00e9\u00e9.so", crypto_payload())  # not ASCII: zipfile flags the name as UTF-8
+            tool = zipfile.ZipInfo("bin/tool")
+            tool.extra = struct.pack("<HHBI", 0x7075, 7, 1, zlib.crc32(b"bin/tool")) + b"\x9b\x9b"  # Unicode Path
+            zf.writestr(tool, crypto_payload(3))
+        name = "lib/\u00e9\u00e9\u00e9.so".encode()
+        self.assertEqual(buf.getvalue().count(name), 2)  # central directory and local header
+        blob = noise(512, 1) + buf.getvalue().replace(name, b"lib/" + b"\x9b" * 6 + b".so") + noise(512, 2)
+        results = self.scan(blob)  # zipfile alone refuses the whole archive over either name
+        for path in ("/lib/" + "\ufffd" * 6 + ".so", "/bin/tool"):
+            member = self.member(results, path)
+            self.assertCrypto(member)
+            self.assertEqual(hashlib.sha256(read_member(blob, member.inner)).hexdigest(), member.sha256)
 
     def test_uimage_kernel(self):
         kernel = noise(5000, 3) + b"Linux version 6.6.52 (builder@buildhost) #0 SMP\0" + crypto_payload()

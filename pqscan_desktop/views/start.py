@@ -7,7 +7,7 @@ from PySide6.QtGui import QColor, QFontMetrics, QPainter
 from PySide6.QtWidgets import QAbstractButton, QLabel, QVBoxLayout, QWidget
 
 from .. import icons, theme
-from .common import muted
+from .common import muted, plain_tip
 
 
 class ActionRow(QAbstractButton):
@@ -94,7 +94,7 @@ class StartPage(QWidget):
                 row = ActionRow("chip", entry.get("title") or os.path.basename(path), path,
                                 f"{errors} vulnerable" if errors else "", theme.ERROR if errors else theme.MUTED)
                 row.setEnabled(os.path.exists(path))
-                row.setToolTip(path if row.isEnabled() else f"Not found: {path}")
+                row.setToolTip(plain_tip(path if row.isEnabled() else f"Not found: {path}"))
                 row.clicked.connect(lambda _=False, p=path: self.recent_requested.emit(p))
                 layout.addWidget(row)
 

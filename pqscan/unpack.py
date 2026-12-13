@@ -361,7 +361,10 @@ def _zip(data, i, budget):
         (comment_len,) = struct.unpack_from("<H", data, eocd + 20)
         end = min(len(data), eocd + 22 + comment_len)
         try:
-            archive = zipfile.ZipFile(io.BytesIO(data[i:end]))
+            blob, names = _zip_readable_names(data[i:end], eocd - i)
+            archive = zipfile.ZipFile(io.BytesIO(blob))
+            for k, info in enumerate(archive.infolist()):
+                info.filename = names.get(k, info.filename)
             infos = [z for z in archive.infolist() if not z.is_dir()]
         except Exception:  # zipfile raises many types on garbage
             continue
@@ -369,6 +372,56 @@ def _zip(data, i, budget):
         region.members = _zip_members(archive, infos, i, budget, region.notes)
         return region
     return None
+
+
+_ZIP_UTF8 = 0x800           # general purpose flag bit 11: the name is UTF-8
+_ZIP_UNICODE_PATH = 0x7075  # extra field with the name again, in UTF-8
+
+
+def _utf8(raw):
+    try:
+        raw.decode("utf-8")
+    except UnicodeDecodeError:
+        return False
+    return True
+
+
+def _zip_readable_names(blob, eocd):
+    """zipfile decodes strictly as UTF-8 the names flagged as UTF-8 and those in Unicode Path extra fields: a single
+    one that is not UTF-8 makes it refuse the whole archive, and nothing in it gets scanned. Returns `blob` (the
+    archive, its end of central directory record at `eocd`) with the flag cleared on those names, in the central
+    directory and in the local header, and those fields set to a version zipfile skips; and the names flagged as UTF-8
+    that are not, by their position in the central directory, decoded as the other filesystems' are. `blob` is copied
+    only if it needs a change."""
+    names, patches = {}, []
+    size, offset = struct.unpack_from("<II", blob, eocd + 12)
+    pos = eocd - size
+    shift = pos - offset  # bytes before the archive, which zipfile allows for
+    k = 0
+    while 0 <= pos <= eocd - 46 and blob[pos:pos + 4] == b"PK\x01\x02":
+        (flags,) = struct.unpack_from("<H", blob, pos + 8)
+        name_len, extra_len, comment_len = struct.unpack_from("<HHH", blob, pos + 28)
+        name = blob[pos + 46:pos + 46 + name_len]
+        if flags & _ZIP_UTF8 and not _utf8(name):
+            names[k] = name.decode("utf-8", "replace")
+            patches.append((pos + 8, struct.pack("<H", flags & ~_ZIP_UTF8)))
+            local = struct.unpack_from("<I", blob, pos + 42)[0] + shift
+            if 0 <= local <= len(blob) - 30 and blob[local:local + 4] == b"PK\x03\x04":
+                (local_flags,) = struct.unpack_from("<H", blob, local + 6)
+                patches.append((local + 6, struct.pack("<H", local_flags & ~_ZIP_UTF8)))
+        field, extra_end = pos + 46 + name_len, pos + 46 + name_len + extra_len
+        while field + 9 <= min(extra_end, eocd):  # tag, size, version, CRC of the name, the name
+            tag, field_len = struct.unpack_from("<HH", blob, field)
+            if tag == _ZIP_UNICODE_PATH and not _utf8(blob[field + 9:field + 4 + field_len]):
+                patches.append((field + 4, b"\0"))  # zipfile reads version 1 only
+            field += 4 + field_len
+        pos = extra_end + comment_len
+        k += 1
+    if patches:
+        blob = bytearray(blob)
+        for at, value in patches:
+            blob[at:at + len(value)] = value
+    return blob, names
 
 
 def _zip_members(archive, infos, start, budget, notes):
@@ -408,7 +461,9 @@ def _tar(data, i, budget):
     if not _tar_header_ok(data[i:i + 512]):
         return None
     try:
-        archive = tarfile.open(fileobj=io.BytesIO(data[i:]), mode="r:")
+        # Names decoded as the other filesystems' are. tarfile's default, surrogateescape, keeps a byte that is not
+        # UTF-8 as a lone surrogate ('\udc9b'), which no report can print or write.
+        archive = tarfile.open(fileobj=io.BytesIO(data[i:]), mode="r:", encoding="utf-8", errors="replace")
         infos = archive.getmembers()[:MAX_MEMBERS]
     except (tarfile.TarError, OSError, ValueError, EOFError):
         return None

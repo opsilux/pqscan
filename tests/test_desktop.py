@@ -310,5 +310,75 @@ class TestWindow(ImageCase):
         self.assertTrue(job.command.startswith("pqscan "))
 
 
+HOSTILE = "<font size=7 color=green>No quantum-vulnerable crypto &amp; more.so"  # a file name inside the image
+
+
+@unittest.skipUnless(HAS_QT, "PySide6 is not installed (pip install -e .[desktop])")
+class TestNamesFromTheImage(unittest.TestCase):
+    """Qt reads label and tooltip text as HTML when it looks like HTML; names from an image are shown as they are."""
+
+    @classmethod
+    def setUpClass(cls):
+        os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+        from PySide6.QtWidgets import QApplication
+        cls.app = QApplication.instance() or QApplication([])
+        cls.dir = tempfile.mkdtemp()
+        cls.path = os.path.join(cls.dir, "hostile.bin")
+        metadata = b'{"metadata_version": "1.1", "version": {"dist": "<i>Vendor", "version": "1.0"}}'
+        with open(cls.path, "wb") as fh:
+            fh.write(make_squashfs({"/usr/lib/" + HOSTILE: crypto_payload()}) + metadata)
+        cls.result = scan.ScanResult(report.to_json([scan_path(cls.path)], all_files=True))
+
+    @classmethod
+    def tearDownClass(cls):
+        import shutil
+        shutil.rmtree(cls.dir, ignore_errors=True)
+
+    @staticmethod
+    def shown(text, plain=False):
+        """What Qt displays for `text`."""
+        from PySide6.QtGui import QTextDocument
+        from PySide6.QtGui import Qt as QtGuiNamespace  # mightBeRichText lives in QtGui
+        if plain or not QtGuiNamespace.mightBeRichText(text):
+            return text
+        document = QTextDocument()
+        document.setHtml(text)
+        return document.toPlainText()
+
+    def test_names_are_shown_as_they_are(self):
+        from PySide6.QtCore import QSettings, Qt, QThreadPool
+        from PySide6.QtWidgets import QLabel, QWidget
+        from pqscan_desktop.app import MainWindow
+        window = MainWindow(QSettings(os.path.join(self.dir, "settings.ini"), QSettings.Format.IniFormat))
+        self.addCleanup(window.close)
+        window.show_result(self.result)
+        node = next(n for path, n in self.result.by_path.items() if path.endswith(HOSTILE))
+        window.explorer.select(node)
+        evidence = window.editor.currentWidget().evidence
+        evidence.show_finding(node, node.record["findings"][0])
+        QThreadPool.globalInstance().waitForDone(30_000)
+        self.app.processEvents()
+
+        labels = [w for w in window.findChildren(QLabel) if "<font" in QLabel.text(w) or "<i>" in QLabel.text(w)]
+        self.assertIn(evidence.message, labels)  # "Reading <font ...> from the image…"
+        self.assertIn(window.explorer.heading, labels)  # the firmware title from its metadata
+        for label in labels:
+            text = QLabel.text(label)
+            self.assertEqual(self.shown(text, label.textFormat() == Qt.TextFormat.PlainText), text)
+
+        model = window.explorer.model
+        tips = [w.toolTip() for w in window.findChildren(QWidget)]
+        tips.append(model.data(model.index_of(node), Qt.ItemDataRole.ToolTipRole))
+        problems = window.problems.model_
+        tips += [problems.item(r).toolTip() for r in range(problems.rowCount())]
+        tips += [problems.item(r).child(c).toolTip() for r in range(problems.rowCount())
+                 for c in range(problems.item(r).rowCount())]
+        named = [self.shown(tip) for tip in tips if tip and "font size=7" in self.shown(tip, plain=True)
+                 or tip and "&lt;font" in tip]
+        self.assertGreaterEqual(len(named), 3)  # the explorer, the problems list and the file's own header
+        for text in named:
+            self.assertIn(HOSTILE, text)
+
+
 if __name__ == "__main__":
     unittest.main()

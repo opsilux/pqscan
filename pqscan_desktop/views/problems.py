@@ -7,7 +7,7 @@ from PySide6.QtWidgets import QTreeView
 
 from .. import scan, theme
 from . import NODE_ROLE, PROBLEM_ROLE, SEGMENTS_ROLE
-from .common import SegmentDelegate, gap, icon, text
+from .common import SegmentDelegate, gap, icon, plain_tip, text
 
 GLYPHS = {scan.ERROR: ("error", theme.ERROR), scan.WARNING: ("warning", theme.WARNING),
           scan.INFO: ("info", theme.INFO)}
@@ -44,7 +44,7 @@ class ProblemsView(QTreeView):
             row.setData([icon("file", theme.MUTED), gap(6), text(node.name), gap(8),
                          text(node.location, theme.MUTED, small, elide=True), gap(8), *counts], SEGMENTS_ROLE)
             row.setData(node, NODE_ROLE)
-            row.setToolTip(node.path)
+            row.setToolTip(plain_tip(node.path))
             for problem in problems:
                 glyph, colour = GLYPHS[problem.severity]
                 where = f"pqscan [0x{problem.offset:x}]" if problem.offset is not None else "pqscan"
@@ -53,7 +53,7 @@ class ProblemsView(QTreeView):
                                text(where, theme.MUTED, mono)], SEGMENTS_ROLE)
                 child.setData(node, NODE_ROLE)
                 child.setData(problem, PROBLEM_ROLE)
-                child.setToolTip(problem.message)
+                child.setToolTip(plain_tip(problem.message))
                 row.appendRow(child)
             self.model_.appendRow(row)
             if n == 0:
