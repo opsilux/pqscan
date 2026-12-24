@@ -5,9 +5,31 @@ firmware: every length is checked against the buffer, indefinite lengths are ref
 yields no key rather than an exception. Private keys are read only for their size; nothing else of them is kept.
 """
 
-from dataclasses import dataclass
+import hashlib
+from dataclasses import dataclass, replace
 
 CERTIFICATE, PUBLIC, PRIVATE, PARAMETERS = "certificate", "public key", "private key", "parameters"
+# A private key a library publishes in its own source and compiles in for its self-tests. Every copy of the
+# library carries it, so it is not a key of the device or of its maker.
+TEST_KEY = "published test key"
+
+# SHA-256 of the DER of each known test key. GnuTLS: lib/crypto-selftests-pk.c (rsa_2048_privkey,
+# dsa_2048_privkey, ecdsa_secp256r1/192r1/224r1/384r1/521r1_privkey, gost01/gost12_256/gost12_512_privkey,
+# eddsa_ed25519/ed448_privkey). The ten that GnuTLS 3.8 compiles into libgnutls.so.30 match byte for byte.
+_PUBLISHED_TEST_KEYS = {
+    "2859ff03b44c8f0e4f96604b8cced325ef4d01ca935422b2041d88d8809f8fa1",  # RSA-2048
+    "09f1c1a4680df80b9e8e6e587d3a787de7402a919e366426ad807a1c0f8c98c1",  # DSA-2048
+    "458022ddcb5598b39253bc027eb02c4f3dba00e2bdbaef239a35bc91c9bd4f3a",  # ECC P-256
+    "7e38af7715bbb425a6aa8060b7c0af60aeb81d39975c55e83edcb9eae7a5e9f8",  # ECC P-192
+    "09416ba3e0782523c56225fb168cd58cda7796e938db1b53f79b6abbaed2bbc7",  # ECC P-224
+    "995b8d5b08ac126a74f39d812fc8cce270d026093d810f366de923bb0fe47f60",  # ECC P-384
+    "60c323abe4854b03743005874156ef6e0343bc9c05c09a2a43335cdda19342b3",  # ECC P-521
+    "0294b4406902e33bb02f89eaf4c691328790d7a9cd01b873d68edac994f310a1",  # GOST R 34.10-2001
+    "d245e52c341a76645e1b0e56c58dc964cd4f3ecaea64a9c6d6db9897d4948a8a",  # GOST R 34.10-2012 (256)
+    "87e288dc7dbc29a24241b596ec8c84f949d9f09f34fc0cf69242481fb2274770",  # GOST R 34.10-2012 (512)
+    "323a1e2a6917c0615aa5e0144ba9ea0b18553c671284f2b75ca5dde1308c477b",  # Ed25519
+    "803fc9d7eb40ea13dc82723b2d99780ac1e0335ba0b65d660e66994c613ed422",  # Ed448
+}
 
 _RSA = {"1.2.840.113549.1.1.1", "1.2.840.113549.1.1.10"}   # rsaEncryption, RSASSA-PSS
 _EC = "1.2.840.10045.2.1"                                  # id-ecPublicKey
@@ -52,7 +74,7 @@ _NAMED_BY_DETAIL = ("ML-KEM (Kyber)", "ML-DSA (Dilithium)", "SLH-DSA (SPHINCS+)"
 
 @dataclass(frozen=True)
 class Key:
-    kind: str          # CERTIFICATE, PUBLIC, PRIVATE or PARAMETERS
+    kind: str          # CERTIFICATE, PUBLIC, PRIVATE, TEST_KEY or PARAMETERS
     algorithm: str     # a name from signatures.ALGORITHMS
     size: int = None   # modulus, group or curve size in bits; None when the key does not say
     detail: str = ""   # curve or parameter set, when the algorithm name does not carry it
@@ -312,6 +334,8 @@ def describe(der, pem_type=None):
         except (_Malformed, IndexError, ValueError):
             continue
         if key:
+            if key.kind == PRIVATE and hashlib.sha256(der).hexdigest() in _PUBLISHED_TEST_KEYS:
+                key = replace(key, kind=TEST_KEY)
             return [key]
     return []
 

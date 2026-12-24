@@ -170,6 +170,17 @@ def _size(n):
         n /= 1024
 
 
+def _notes_fact(notes):
+    """(label, list) for the notes of one input, each distinct note once with how often it came up: an image with
+    hundreds of zstd frames must not fill pages with the same line."""
+    counts = {}
+    for n in notes:
+        counts[n] = counts.get(n, 0) + 1
+    items = "".join(f"<li>{_e(n)}" + (f' <span class="more">({c:,} times)</span>' if c > 1 else "") + "</li>"
+                    for n, c in counts.items())
+    return f"{len(counts)} {_plural(len(counts), 'note')}", f'<ul class="notes">{items}</ul>'
+
+
 def _plural(n, noun):
     return noun if n == 1 else noun + "s"
 
@@ -215,7 +226,7 @@ def _verdict(data, algos):
     floor = data["min_confidence"]
     post_quantum = sorted(n for n in algos if n in diff.POST_QUANTUM)
     if post_quantum and vulnerable:
-        return "mixed", (f"The post-quantum migration has started with {_join(post_quantum)}, but {vulnerable:,} of "
+        return "mixed", (f"Post-quantum algorithms are present ({_join(post_quantum)}), but {vulnerable:,} of "
                          f"{items:,} items still use quantum-vulnerable cryptography.")
     if post_quantum:
         return "good", (f"Post-quantum cryptography found: {_join(post_quantum)}. No quantum-vulnerable algorithm "
@@ -352,15 +363,35 @@ def _apis(names):
                    for name in sorted(names, key=_api_order))
 
 
+# A C function name of a crypto library (EC_KEY_new_by_curve_name, PEM_read_bio_RSAPrivateKey, EVP_sha1): a
+# program that carries it calls the library, perhaps loaded by name at run time; it does not implement it.
+_API_SYMBOL = re.compile(r"^(?:EVP|EC|ECDSA|ECDH|PEM|RSA|DSA|DH|X509|SSL|BN|HMAC|CRYPTO|OPENSSL|d2i|i2d)_\w+$")
+
+
+def _implemented(finding, linking, libraries):
+    """Whether a finding shows the algorithm's own code, not only a name passed to a library: its constants, or a
+    reliable name in a file that neither links nor names a crypto library ('nistp256' in sshd is a curve sshd
+    asks libcrypto for)."""
+    kinds = {(e["kind"], e["confidence"]) for e in finding["evidence"]}
+    if any(kind == "constant" for kind, _ in kinds):
+        return True
+    if linking["uses"] or libraries:
+        return False
+    return any(e["confidence"] == "high" and e["kind"] != "import" and not _API_SYMBOL.match(e["label"])
+               for e in finding["evidence"])
+
+
 def _own(f):
-    """Quantum-vulnerable and weak algorithms in a file's own code: not imported, and for a library, not offered."""
+    """Quantum-vulnerable and weak algorithms in a file's own code: not imported, for a library not offered, and
+    shown by the code itself rather than by a name handed to a library."""
     linking = f.get("linking")
     if not linking or f.get("duplicate_of"):
         return []
     offered = set() if linking["program"] else set(linking["offers"])
     return sorted({x["algorithm"] for x in f["findings"]
                    if x["risk"] in (sig.QUANTUM_VULNERABLE, sig.CLASSICALLY_WEAK) and not x["code_signature"]
-                   and not x.get("imported_from") and x["algorithm"] not in offered}, key=_api_order)
+                   and not x.get("imported_from") and x["algorithm"] not in offered
+                   and _implemented(x, linking, f.get("libraries"))}, key=_api_order)
 
 
 def _loaded(linking):
@@ -501,8 +532,7 @@ def _inputs(data):
                   ("Items", f'{item["items"]:,} <span class="more">({item["items_with_crypto"]} with crypto)</span>'),
                   ("SHA-256", f'<span class="hash">{_e(item["sha256"] or "")}</span>')]
         if item["notes"]:
-            facts.append((f"{len(item['notes'])} {_plural(len(item['notes']), 'note')}",
-                          '<ul class="notes">' + "".join(f"<li>{_e(n)}</li>" for n in item["notes"]) + "</ul>"))
+            facts.append(_notes_fact(item["notes"]))
         out.append('<dl class="facts">' + "".join(f"<dt>{_e(k)}</dt><dd>{v}</dd>" for k, v in facts) + "</dl>")
     return "\n".join(out)
 
@@ -639,8 +669,11 @@ def _diff_algorithms(data):
             change = "in both"
             lines = ([_li("−", f'<code>{_e(x)}</code>') for x in a["evidence_removed"]]
                      + [_li("+", f'<code>{_e(x)}</code>') for x in a["evidence_added"]])
-            where = (f'<ul class="chg">{"".join(lines)}</ul>' if lines else
-                     '<span class="more">no change in its names, protocols or keys</span>')
+            moved = len(a["new_files"]) - len(a["old_files"])
+            same = ("no change in its names, protocols or keys" if not moved else
+                    f'{abs(moved)} {_plural(abs(moved), "file")} {"more" if moved > 0 else "fewer"}; '
+                    "the same names, protocols and keys")
+            where = f'<ul class="chg">{"".join(lines)}</ul>' if lines else f'<span class="more">{same}</span>'
         else:
             change = "added" if a["status"] == "new" else "removed"
             where = _where(a["new_files"] if a["status"] == "new" else a["old_files"])
@@ -713,8 +746,7 @@ def _diff_inputs(data):
         facts += [("Firmware", _e(fw)) for fw in side["firmware"][:3]]
         facts.append(("Items", f'{side["items"]:,} <span class="more">({side["items_with_crypto"]} with crypto)</span>'))
         if side["notes"]:
-            facts.append((f"{len(side['notes'])} {_plural(len(side['notes']), 'note')}",
-                          '<ul class="notes">' + "".join(f"<li>{_e(n)}</li>" for n in side["notes"]) + "</ul>"))
+            facts.append(_notes_fact(side["notes"]))
         out.append('<dl class="facts">' + "".join(f"<dt>{_e(k)}</dt><dd>{v}</dd>" for k, v in facts) + "</dl>")
     return "\n".join(out)
 
@@ -739,7 +771,7 @@ def diff_to_html(data):
     parts = [("Algorithms, before and after", _diff_algorithms(data))]
     if data["imports"]:
         parts.append(("Who imports it", _diff_imports(data)))
-    parts.append(("Files whose cryptography changed", _diff_files(data)))
+    parts.append(("Files changed, added, removed or renamed", _diff_files(data)))
     if data["libraries"]:
         parts.append(("Libraries", _diff_libraries(data)))
     parts += [("Versions compared", _diff_inputs(data)),

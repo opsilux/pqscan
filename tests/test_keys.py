@@ -234,6 +234,39 @@ class TestScanWithKeys(unittest.TestCase):
                          {"type": "private-key", "size": 2048})
         self.assertEqual(sized["RSA-4096 certificate"]["assetType"], "certificate")
 
+    # ecdsa_secp256r1_privkey from GnuTLS lib/crypto-selftests-pk.c: compiled into every libgnutls for its self-tests
+    GNUTLS_TEST_KEY = (b"-----BEGIN EC PRIVATE KEY-----\n"
+                       b"MHcCAQEEIPAKWV7+pZe9c5EubMNfAEKWRQtP/MvlO9HehwHmJssNoAoGCCqGSM49\n"
+                       b"AwEHoUQDQgAE2CNONRio3ciuXtoomJKs3MdbzLbd44VPhtzJN30VLFm5gvnfiCj2\n"
+                       b"zzz7pl9Cv0ECHl6yedNI8QEKdcwCDgEmkQ==\n"
+                       b"-----END EC PRIVATE KEY-----\n")
+
+    def test_published_test_keys_are_not_the_device_keys(self):
+        lib = (b"\x7fELF" + bytes(500) + self.GNUTLS_TEST_KEY + bytes(100)
+               + pem("RSA PRIVATE KEY", rsa_private(2048)) + bytes(100))
+        scans = [scan_path(self.write(lib, ".so"))]
+        found = {(k.kind, k.label) for k in scans[0][0].keys}
+        self.assertEqual(found, {(keys.TEST_KEY, "ECC P-256"), (keys.PRIVATE, "RSA-2048")})
+        self.assertIn("published test key: ECC P-256", {e.label for e in scans[0][0].findings["ECC P-256"].evidence})
+        # only the device's own key is an embedded private key; the test key is not counted as one
+        self.assertEqual([e.label for e in scans[0][0].findings["Embedded private key"].evidence],
+                         ["RSA PRIVATE KEY (PEM block)"])
+        only_test_key = scan_path(self.write(b"\x7fELF" + bytes(500) + self.GNUTLS_TEST_KEY + bytes(100), ".so"))
+        self.assertNotIn("Embedded private key", only_test_key[0].findings)
+        # the same key as a file of its own (say /etc/ssl/server.key) is somebody's real key that anyone can read
+        server_key = scan_path(self.write(self.GNUTLS_TEST_KEY, ".key"))[0]
+        self.assertIn("Embedded private key", server_key.findings)
+        self.assertEqual({k.kind for k in server_key.keys}, {keys.PRIVATE})
+        data = report.to_json(scans, "medium")
+        self.assertEqual(data["summary"]["keys"], {"RSA-2048": 1})  # the test key is not one of the device's keys
+        bom = cbom.build_cbom(scans, "medium")
+        names = {c["name"] for c in bom["components"] if "-key-" in c["bom-ref"]}
+        self.assertEqual(names, {"ECC P-256 published test key", "RSA-2048 private key"})
+        # one byte changed and it is somebody's own key
+        changed = self.GNUTLS_TEST_KEY.replace(b"MHcCAQEEIPAKWV7", b"MHcCAQEEIPAKWV8")
+        der = base64.b64decode(b"".join(changed.splitlines()[1:-1]))
+        self.assertEqual(one(der, "EC PRIVATE KEY").kind, keys.PRIVATE)
+
     def test_text_output(self):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):

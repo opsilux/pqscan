@@ -45,6 +45,7 @@ class Item:
     algorithms: dict   # algorithm name -> frozenset of identifier evidence (names, OIDs, keys)
     libraries: dict
     imports: dict = field(default_factory=dict)  # algorithm name -> frozenset of the libraries it is imported from
+    linked: bool = False  # calls or offers a crypto API of a library: counted as "with crypto", as in the report
 
     @property
     def has_crypto(self):
@@ -67,7 +68,8 @@ class Side:
 
     @property
     def with_crypto(self):
-        return [i for i in self.items.values() if i.has_crypto]
+        """Items with cryptography, counted as the scan report counts them."""
+        return [i for i in self.items.values() if i.has_crypto or i.linked]
 
     @property
     def size(self):
@@ -110,7 +112,7 @@ def build_side(root, scans, min_confidence="medium"):
                 key = f"{base}#{n}"
             side.items[key] = Item(key, r.label or "", r.sha256,
                                    {f.algorithm.name: _identifiers(f, floor) for f in r.filtered(min_confidence)},
-                                   dict(r.libraries))
+                                   dict(r.libraries), linked=bool(r.uses or r.used_by))
             keys[id(r)] = key
     for r in everything:
         imports = {}
@@ -163,8 +165,10 @@ def side_from_json(data, min_confidence=None):
                     algorithms[f["algorithm"]] = frozenset(
                         e["label"] for e in f["evidence"]
                         if e["kind"] != "constant" and sig.CONFIDENCE_ORDER.index(e["confidence"]) >= floor)
+            linking = rec.get("linking") or {}
             side.items[key] = Item(key, rec.get("recognised_as") or "", rec.get("sha256") or "",
-                                   algorithms, dict(rec.get("libraries") or {}))
+                                   algorithms, dict(rec.get("libraries") or {}),
+                                   linked=bool(linking.get("uses") or linking.get("used_by")))
             local[rec["path"]] = key
             if not inner:
                 tops[inp["path"]] = key
@@ -268,9 +272,17 @@ class Diff:
 # Fallbacks for items whose location changed, tried in order; a match must be unambiguous on both sides.
 _STEMS = (
     lambda item: _VERSION.sub("#", item.key),   # libmbedcrypto.so.2.28.9 -> libmbedcrypto.so.3.6.6
+    lambda item: _in_moved_folder(item.key),    # lib/modules/6.12.90-venus-6/.../sha256_generic.ko -> -venus-7
     lambda item: _DIGITS.sub("#", item.key),    # libmbedtls12.list -> libmbedtls21.list
     lambda item: _DIGITS.sub("#", item.label) if item.label else None,  # kernel moved into another container
 )
+
+
+def _in_moved_folder(key):
+    """The key with the digits of its folders replaced and its file name kept: a kernel module folder renamed
+    with the kernel build pairs sha256_generic.ko with sha256_generic.ko, not with sha512_generic.ko."""
+    folder, sep, name = key.rpartition("/")
+    return _DIGITS.sub("#", folder) + sep + name if sep else None
 
 
 def _group(items, stem):

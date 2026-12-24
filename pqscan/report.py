@@ -7,7 +7,7 @@ studies and integrations read.
 from collections import Counter
 from datetime import datetime, timezone
 
-from . import __version__, linkage, policy, support
+from . import __version__, keys, linkage, policy, support
 from . import signatures as sig
 
 
@@ -72,13 +72,18 @@ def _keys(found):
 
 
 def key_counts(scans):
-    """Label ('RSA-2048') -> (a Key with that label, how many keys and certificates have it), over all inputs."""
+    """Label ('RSA-2048') -> (a Key with that label, how many keys and certificates have it), over all inputs.
+
+    Published test keys are left out: every copy of the library carries them, and they say nothing about the
+    sizes of the device's own keys."""
     counts = {}
     for results in scans:
         for r in results:
             if r.duplicate_of:
                 continue  # the same file content counted once
             for key, (n, _) in r.keys.items():
+                if key.kind == keys.TEST_KEY:
+                    continue
                 entry = counts.setdefault(key.label, [key, 0])
                 entry[1] += n
     return {label: (key, n) for label, (key, n) in counts.items()}

@@ -221,6 +221,28 @@ class TestDetection(ScanCase):
         package_list = b"/usr/lib/libmbedtls.so.14\n/usr/lib/libmbedcrypto.so.7\n/usr/sbin/px5g\n" * 20
         self.assertEqual(self.scan(package_list).libraries, {})
 
+    def test_library_versions_in_python_bytecode_are_not_uses(self):
+        # pyca/cryptography's backend.pyc quotes an old OpenSSL release string; the image runs another OpenSSL
+        import importlib.util
+        import marshal
+        code = compile('OLD = "OpenSSL 1.1.1d  10 Sep 2019"\nLIB = "libcrypto.dylib"\n', "backend.py", "exec")
+        pyc = importlib.util.MAGIC_NUMBER + b"\0" * 12 + marshal.dumps(code)
+        r = self.scan(pyc)
+        self.assertEqual(r.file_type, "Python bytecode")
+        self.assertEqual(r.libraries, {})
+        # Python 2.7 bytecode has its own magic number
+        self.assertEqual(self.scan((62211).to_bytes(2, "little") + b"\r\n" + b"\0" * 4 + marshal.dumps(code)).file_type,
+                         "Python bytecode")
+        # the same string in a binary still names the library
+        self.assertEqual(self.scan(_noise(1000, 13) + b"OpenSSL 1.1.1d  10 Sep 2019\0").libraries["OpenSSL"],
+                         "OpenSSL 1.1.1d  10 Sep 2019")
+        # ... also when the binary happens to have CR LF at bytes 2-3, without the header of a code object
+        blob = b"\x10\x60\r\n" + _noise(1000, 13) + b"OpenSSL 1.1.1d  10 Sep 2019\0"
+        self.assertNotEqual(self.scan(blob).file_type, "Python bytecode")
+        self.assertEqual(self.scan(blob).libraries["OpenSSL"], "OpenSSL 1.1.1d  10 Sep 2019")
+        # and a Windows text file whose first line is two letters is not bytecode
+        self.assertNotEqual(self.scan(b"no\r\n" + b"plain text line\r\n" * 10).file_type, "Python bytecode")
+
     def test_kernel_crypto_driver_names(self):
         # what a kernel module such as sha1_generic.ko or sha3_generic.ko registers with the crypto API
         r = self.scan(_noise(500, 17) + b"alias=crypto-sha1-generic\0sha3-256-generic\0des3_ede-generic\0"

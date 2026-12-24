@@ -6,7 +6,7 @@ import math
 import os
 import re
 from collections import Counter
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import lru_cache
 
 from . import isa, keys, linkage
@@ -140,7 +140,33 @@ def detect_file_type(head):
             return name
     if head[257:262] == b"ustar":
         return "tar"
+    if _is_python_bytecode(head):
+        return PYTHON_BYTECODE
     return "data"
+
+
+PYTHON_BYTECODE = "Python bytecode"
+
+
+def _is_python_bytecode(head):
+    """A .pyc: a two-byte magic number, CR LF, the header, then a marshalled code object ('c', or 0xE3 with the
+    reference flag). The header is 16 bytes from Python 3.7 (magic 3390), 12 bytes in 3.3-3.6 (3230), 8 bytes
+    before that; Python 2 magics are 20121 and 50428-62211. A binary that merely has CR LF at bytes 2-3 does not
+    pass, so its library versions still count."""
+    if len(head) < 17 or head[2:4] != b"\r\n":
+        return False
+    magic = int.from_bytes(head[:2], "little")
+    if 3390 <= magic < 4000:
+        if int.from_bytes(head[4:8], "little") not in (0, 1, 3):  # PEP 552 flags
+            return False
+        header = 16
+    elif 3230 <= magic < 3390:
+        header = 12
+    elif 3000 <= magic < 3230 or magic == 20121 or 50428 <= magic <= 62211:
+        header = 8
+    else:
+        return False
+    return head[header] in (0x63, 0xE3)
 
 
 def pe_signature_range(data):
@@ -194,9 +220,17 @@ def _pem_material(block_type):
     return None
 
 
+def _is_program(file_type):
+    """A compiled program or library, as detect_file_type names them ("ELF ARM 32-bit LE", "PE", "Mach-O ...").
+    Compared exactly where a prefix would also match "PEM"."""
+    file_type = file_type or ""
+    return file_type == "PE" or file_type.startswith(("ELF ", "Mach-O"))
+
+
 def scan_pem(data, result, base=0):
     """Decode complete PEM blocks: count keys/certificates and the algorithms named inside them."""
     counts, found = {}, []
+    in_program = _is_program(result.file_type)
 
     def count(algorithm, label, offset):
         entry = counts.setdefault((algorithm, label), [0, base + offset])
@@ -209,6 +243,14 @@ def scan_pem(data, result, base=0):
             continue
         block_type = bytes(m.group(1)).decode("ascii")
         material = _pem_material(block_type)
+        described = keys.describe(decoded, block_type)
+        if not in_program:
+            # a published test key outside a compiled library (say /etc/ssl/server.key) is somebody using it as
+            # a real key, which anyone can download: report it as an ordinary private key
+            described = [replace(k, kind=keys.PRIVATE) if k.kind == keys.TEST_KEY else k for k in described]
+        elif material == "Embedded private key" and described and all(k.kind == keys.TEST_KEY for k in described):
+            # a library's own self-test key (GnuTLS compiles in ten): listed under keys, not as the device's secret
+            material = None
         if material:
             count(material, f"{block_type} (PEM block)", m.start())
         kind = block_type.lower()
@@ -218,7 +260,7 @@ def scan_pem(data, result, base=0):
         for algorithm, name in sig.SSH_KEY_TYPES:
             if name in decoded:
                 count(algorithm, f"{kind} (decoded): {name.decode()}", m.start())
-        found += [(key, base + m.start()) for key in keys.describe(decoded, block_type)]
+        found += [(key, base + m.start()) for key in described]
     for (algorithm, label), (n, first) in counts.items():
         result.add(algorithm, Evidence(label, "pem", "high", [first], n))
     for key, offset in found:
@@ -351,8 +393,10 @@ def scan_bytes(data, result, text=False, base=0):
     scan_signify(data, result, base)
 
     for library, patterns in sig.LIBRARY_PATTERNS.items():
-        # A package list naming libmbedtls.so.14 does not use mbed TLS: libraries count only in binaries.
-        if text or library in result.libraries:
+        # A package list naming libmbedtls.so.14 does not use mbed TLS: libraries count only in binaries. Python
+        # bytecode is not one either: pyca/cryptography's backend.pyc quotes "OpenSSL 1.1.1d  10 Sep 2019" while
+        # the image runs OpenSSL 3, and ctypes/util.pyc names libcrypto.dylib on Linux.
+        if text or result.file_type == PYTHON_BYTECODE or library in result.libraries:
             continue
         for anchor, pattern in patterns:
             m = re.search(pattern, data) if anchor in data else None

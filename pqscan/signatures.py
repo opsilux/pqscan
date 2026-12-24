@@ -71,7 +71,7 @@ ALGORITHMS = {a.name: a for a in [
     _A("Magma (GOST 28147-89)", "block-cipher", CLASSICALLY_WEAK,
        note="64-bit block (Sweet32), like 3DES and Blowfish"),
     _A("Embedded private key", "other", QUANTUM_VULNERABLE, asset_type="related-crypto-material",
-       note="Private key shipped inside the binary: a security issue on its own"),
+       note="Private key shipped with the software, the same in every copy: a security issue on its own"),
     _A("Embedded public key", "other", INFO, asset_type="related-crypto-material"),
     _A("X.509 certificate", "other", INFO, asset_type="certificate"),
     _A("Windows CNG", "other", INFO, note="Algorithm chosen at runtime: see CNG identifiers"),

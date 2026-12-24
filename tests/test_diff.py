@@ -373,7 +373,7 @@ class TestWhoImports(unittest.TestCase):
         page = htmlreport.diff_to_html(diff.to_json(self.d))
         self.assertIn("<h1>The post-quantum migration moved forward: no file imports RSA any more.</h1>", page)
         for text in ("Comparison report", "Who imports it", "No file imports it any more", "stopped importing it",
-                     "file removed", "new file", "Files whose cryptography changed", "How to read this comparison"):
+                     "file removed", "new file", "Files changed, added, removed or renamed", "How to read this comparison"):
             self.assertIn(text, page)
         self.assertIn("default-src 'none'", page)
         self.assertNotIn("<script", page)

@@ -1,5 +1,6 @@
 """CycloneDX 1.6 Cryptographic Bill of Materials (CBOM) output."""
 
+import os
 import uuid
 from datetime import datetime, timezone
 
@@ -51,7 +52,8 @@ def _links(r, algorithm):
     return list(dict.fromkeys(found))
 
 
-_MATERIAL = {keys.PUBLIC: "public-key", keys.PRIVATE: "private-key", keys.PARAMETERS: "other"}
+_MATERIAL = {keys.PUBLIC: "public-key", keys.PRIVATE: "private-key", keys.TEST_KEY: "private-key",
+             keys.PARAMETERS: "other"}
 
 
 def _key_component(ref, key, count, offset, path):
@@ -68,9 +70,15 @@ def _key_component(ref, key, count, offset, path):
         props.append({"name": "pqscan:key-size", "value": str(key.size)})
     if key.detail:
         props.append({"name": "pqscan:key-parameters", "value": key.detail})
-    return {"type": "cryptographic-asset", "bom-ref": ref, "name": f"{key.label} {key.kind}",
-            "cryptoProperties": crypto, "evidence": {"occurrences": [{"location": path, "offset": offset}]},
-            "properties": props}
+    component = {"type": "cryptographic-asset", "bom-ref": ref, "name": f"{key.label} {key.kind}",
+                 "cryptoProperties": crypto, "evidence": {"occurrences": [{"location": path, "offset": offset}]},
+                 "properties": props}
+    if key.kind == keys.TEST_KEY:
+        # a tool counting private keys must be able to tell these from the device's own
+        props.append({"name": "pqscan:published-test-key", "value": "true"})
+        component["description"] = ("A private key the library publishes in its own source for its self-tests: "
+                                    "every copy of the library carries it, so it is not a key of the device.")
+    return component
 
 
 def _file_component(ref, r):
@@ -136,15 +144,22 @@ def build_cbom(scans, min_confidence="low"):
                     refs.append(library)
         dependencies.append({"ref": top_ref, "dependsOn": top_depends})
 
+    metadata = {
+        "timestamp": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "tools": {"components": [{"type": "application", "name": "pqscan", "version": __version__}]},
+    }
+    tops = [results[0] for results in scans if id(results[0]) in file_refs]
+    if len(tops) == 1:  # what this CBOM describes: the one input, by name and hash
+        top = tops[0]
+        metadata["component"] = {"type": "firmware" if top.firmware else "file",
+                                 "name": os.path.basename(top.path) or top.path,
+                                 "hashes": [{"alg": "SHA-256", "content": top.sha256}]}
     return {
         "bomFormat": "CycloneDX",
         "specVersion": "1.6",
         "serialNumber": f"urn:uuid:{uuid.uuid4()}",
         "version": 1,
-        "metadata": {
-            "timestamp": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-            "tools": {"components": [{"type": "application", "name": "pqscan", "version": __version__}]},
-        },
+        "metadata": metadata,
         "components": components,
         "dependencies": dependencies,
     }
